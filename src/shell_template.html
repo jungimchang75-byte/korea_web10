@@ -377,6 +377,31 @@
   @media (prefers-reduced-motion: reduce){
     .slider *{animation-duration:.01ms!important;animation-iteration-count:1!important}
   }
+  /* 공통 설정 대화상자 */
+  #setDlg{border:0;background:transparent;padding:0;max-width:94vw;width:480px;color:var(--ink)}
+  #setDlg::backdrop{background:rgba(40,40,45,.38);backdrop-filter:blur(3px)}
+  .set-card{border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:14px}
+  .set-head{display:flex;flex-direction:column;gap:2px;font-size:15px}
+  .set-head small{font-size:11px;color:var(--mute)}
+  .set-prov{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .set-prov input{position:absolute;opacity:0;pointer-events:none}
+  .set-prov .pill{width:100%;padding:9px 0;font-size:13px;cursor:pointer}
+  .set-prov input:checked + .pill{background:var(--sunk);box-shadow:var(--press);font-weight:700}
+  .set-prov input:focus-visible + .pill{box-shadow:var(--focus)}
+  .set-f{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700}
+  .set-row{display:flex;gap:8px}
+  .set-in{flex:1;min-width:0;border-radius:14px;padding:9px 12px;font-size:13px;background:var(--sunk);box-shadow:var(--press);border:0;color:var(--ink);font-weight:400}
+  .set-in:focus{outline:none;box-shadow:var(--press),var(--focus)}
+  .set-row .pill{padding:0 14px;font-size:12px;white-space:nowrap}
+  .set-st{font-size:12px;border-radius:12px;padding:8px 12px;background:var(--sunk)}
+  .set-st.ok{background:rgba(63,156,90,.12);color:#2a6b3d}.set-st.ng{background:rgba(208,84,74,.1);color:#9a3027}
+  .set-course{display:flex;flex-direction:column;gap:8px;font-size:12px}.set-course small{font-weight:400;color:var(--mute);font-size:11px}
+  .set-sw{font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .set-sw small{font-weight:400;color:var(--mute);font-size:11px}
+  .set-note{font-size:11px;color:var(--mute);line-height:1.6}
+  .set-foot{display:flex;align-items:center;gap:8px}.set-sp{flex:1}
+  .set-foot .pill{padding:8px 16px;font-size:12px}
+  #btnSettings.on-key{color:rgb(63,156,90)}
 </style>
 </head>
 <body>
@@ -402,6 +427,7 @@
       <button class="pill icon-btn" id="btnReload" title="현재 웹앱 새로고침" aria-label="새로고침">↻</button>
       <button class="pill icon-btn" id="btnPop" title="새 창에서 열기" aria-label="새 창에서 열기">↗</button>
       <button class="pill icon-btn" id="btnFull" title="전체 화면" aria-label="전체 화면">⛶</button>
+      <button class="pill icon-btn" id="btnSettings" title="공통 설정 (AI 제공자·API 키·모델)" aria-label="공통 설정">⚙</button>
     </header>
     <section class="stage" id="stage">
       <div class="home on" id="home">
@@ -447,7 +473,7 @@
             <div class="sec-head">📋 APP BOARD <small>—— PICK UP</small></div>
             <p class="big">10<small>APPS</small></p>
             <p class="sub">수업 준비 · 수업 운영 · 평가와 피드백 · Claude / OpenAI / Gemini</p>
-            <p class="desc">왼쪽 메뉴에서 웹앱을 고르면 <b>바로 이 자리에서</b> 열립니다.<br>API 키가 없으면 각 웹앱의 샘플 모드로 체험할 수 있어요.</p>
+            <p class="desc">왼쪽 메뉴에서 웹앱을 고르면 <b>바로 이 자리에서</b> 열립니다.<br>AI 설정은 <b>오른쪽 위 ⚙</b>에서 한 번만 하면 10개 웹앱에 모두 적용됩니다. 키가 없으면 샘플 모드로 체험할 수 있어요.</p>
             <div class="tags"><span>#퀴즈</span><span>#실시간투표</span><span>#플래시카드</span><span>#튜터봇</span><span>#동료평가</span><span>#eBook</span><span>#글쓰기피드백</span><span>#타임라인</span><span>#개념지도</span><span>#동영상</span></div>
             <svg viewBox="0 0 480 150" fill="none" stroke="#3a3a3f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M0 146h480"/>
@@ -495,6 +521,37 @@
     </section>
   </main>
 </div>
+
+
+<dialog id="setDlg" aria-labelledby="setTitle">
+  <form method="dialog" class="set-card glass" id="setForm" autocomplete="off">
+    <div class="set-head"><b id="setTitle">⚙ 공통 설정</b><small>AI 제공자 · API 키 · 모델 — 10개 웹앱에 한꺼번에 적용</small></div>
+    <div class="set-prov" role="radiogroup" aria-label="AI 제공자">
+      <label><input type="radio" name="sp" value="claude"><span class="pill">Claude</span></label>
+      <label><input type="radio" name="sp" value="openai"><span class="pill">OpenAI</span></label>
+      <label><input type="radio" name="sp" value="gemini"><span class="pill">Gemini</span></label>
+    </div>
+    <label class="set-f"><span id="spKeyLbl">Claude API 키</span>
+      <div class="set-row"><input id="spKey" type="password" class="set-in" spellcheck="false" autocomplete="off" placeholder="비워 두면 각 웹앱이 샘플 모드로 작동합니다"><button type="button" class="pill" id="spShow">보기</button></div>
+    </label>
+    <label class="set-f"><span>모델</span>
+      <div class="set-row"><input id="spModel" type="text" class="set-in" spellcheck="false" autocomplete="off" list="spModels"><datalist id="spModels"></datalist><button type="button" class="pill" id="spCheck">연결 확인</button></div>
+    </label>
+    <p id="spStatus" class="set-st" hidden></p>
+    <div class="set-course">
+      <b>🎓 강의 정보 <small>— 처음 한 번만 입력하면 저장되어 모든 웹앱에 자동 입력됩니다</small></b>
+      <div class="set-row"><input id="scUniv" class="set-in" placeholder="대학 (예: 한국외국어대학교)" autocomplete="organization"><input id="scDept" class="set-in" placeholder="학과 (예: 중국학대학)"></div>
+      <input id="scProf" class="set-in" placeholder="교수명 (예: 박정원)" autocomplete="name">
+    </div>
+    <label class="set-sw"><input id="spSave" type="checkbox"> 이 브라우저에 키 저장 <small>(끄면 창을 닫을 때 키가 사라집니다. 공용 PC에서는 끄세요)</small></label>
+    <p class="set-note">키는 이 브라우저에서 선택한 AI 회사 서버로만 전송됩니다. 웹앱 안의 AI 설정 칸은 숨겨지고, 여기서 정한 값이 자동으로 적용됩니다.</p>
+    <div class="set-foot">
+      <button type="button" class="pill" id="spForget">저장된 키 삭제</button>
+      <span class="set-sp"></span>
+      <button type="button" class="pill" id="spClose">닫기</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- 각 웹앱 원본 HTML (base64, UTF-8) -->
 /*__APPS__*/
@@ -722,11 +779,108 @@ $('#btnReload').onclick = () => {
   loading.classList.add('on');
   frames[current].src = appUrl(current);
 };
-$('#btnPop').onclick = () => { if (current) window.open(appUrl(current), '_blank'); };
+$('#btnPop').onclick = () => { if (!current) return; const w = window.open(appUrl(current), '_blank'); if (w) popups.push(w); };
 $('#btnFull').onclick = () => {
   const t = current && frames[current] ? frames[current] : document.documentElement;
   if (document.fullscreenElement) document.exitFullscreen(); else t.requestFullscreen?.();
 };
+
+
+/* ---------- 공통 설정 (AI 제공자·키·모델) → 모든 웹앱에 일괄 적용 ---------- */
+const popups = [];
+const PROV = {
+  claude: { name:'Claude', model:'claude-sonnet-5-5', ph:'sk-ant-...' },
+  openai: { name:'OpenAI', model:'gpt-4.1',           ph:'sk-...' },
+  gemini: { name:'Gemini', model:'gemini-2.5-flash',  ph:'AIza...' }
+};
+const SKEY = 'edu10-ai', CKEY = 'edu10-course';
+let COURSE = { univ:'', dept:'', prof:'' };
+try { COURSE = { ...COURSE, ...JSON.parse(localStorage.getItem(CKEY) || '{}') }; } catch {}
+const saveCourse = () => { try { localStorage.setItem(CKEY, JSON.stringify(COURSE)); } catch {} };
+let AIS = { provider:'claude', keys:{claude:'',openai:'',gemini:''}, models:{claude:'',openai:'',gemini:''}, save:true };
+try {
+  const r = JSON.parse(localStorage.getItem(SKEY) || 'null');
+  if (r) AIS = { ...AIS, ...r, keys:{...AIS.keys, ...r.keys}, models:{...AIS.models, ...r.models} };
+} catch {}
+Object.keys(PROV).forEach(k => { if (!AIS.models[k]) AIS.models[k] = PROV[k].model; });
+function saveAIS(){
+  try {
+    if (AIS.save) localStorage.setItem(SKEY, JSON.stringify(AIS));
+    else localStorage.setItem(SKEY, JSON.stringify({ ...AIS, keys:{claude:'',openai:'',gemini:''} }));
+  } catch {}
+}
+function pushSettings(target){
+  const msg = { type:'edu10-ai', settings: AIS, course: COURSE };
+  const send = w => { try { w.postMessage(msg, '*'); } catch {} };
+  if (target) return send(target);
+  Object.values(frames).forEach(f => f.contentWindow && send(f.contentWindow));
+  popups.forEach(w => { if (!w.closed) send(w); });
+}
+// 웹앱이 준비되면(우리가 연 iframe·새 창에서 온 메시지만) 현재 설정을 보낸다
+window.addEventListener('message', e => {
+  if (!e.data) return;
+  const ok = Object.values(frames).some(f => f.contentWindow === e.source) || popups.some(w => w === e.source);
+  if (!ok) return;
+  if (e.data.type === 'edu10-ready') pushSettings(e.source);
+  else if (e.data.type === 'edu10-course' && ['univ','dept','prof'].includes(e.data.f) && typeof e.data.v === 'string') {
+    if (COURSE[e.data.f] === e.data.v) return;
+    COURSE[e.data.f] = e.data.v.slice(0, 100); saveCourse(); pushSettings();
+    if (sd.open) fillDlg();
+  }
+});
+function updateGear(){ $('#btnSettings').classList.toggle('on-key', !!AIS.keys[AIS.provider]); }
+
+const sd = $('#setDlg');
+const curProv = () => (document.querySelector('input[name="sp"]:checked') || {}).value || AIS.provider;
+function fillDlg(){
+  const p = AIS.provider, d = PROV[p];
+  document.querySelectorAll('input[name="sp"]').forEach(r => r.checked = r.value === p);
+  $('#spKeyLbl').textContent = d.name + ' API 키';
+  $('#spKey').placeholder = d.ph + ' (비워 두면 샘플 모드)';
+  $('#spKey').value = AIS.keys[p] || '';
+  $('#spModel').value = AIS.models[p] || d.model;
+  $('#spModels').innerHTML = '';
+  $('#spSave').checked = !!AIS.save;
+  $('#spStatus').hidden = true;
+  $('#scUniv').value = COURSE.univ; $('#scDept').value = COURSE.dept; $('#scProf').value = COURSE.prof;
+}
+function readDlg(){            // 화면 값을 현재 제공자 칸에 반영
+  const p = AIS.provider;
+  AIS.keys[p] = $('#spKey').value.trim();
+  AIS.models[p] = $('#spModel').value.trim() || PROV[p].model;
+}
+function commit(){ readDlg(); AIS.save = $('#spSave').checked; saveAIS(); pushSettings(); updateGear(); }
+$('#btnSettings').onclick = () => { fillDlg(); sd.showModal(); };
+document.querySelectorAll('input[name="sp"]').forEach(r => r.addEventListener('change', () => { readDlg(); AIS.provider = r.value; fillDlg(); commit(); }));
+['spKey','spModel'].forEach(id => $('#'+id).addEventListener('input', commit));
+$('#spSave').addEventListener('change', commit);
+[['#scUniv','univ'],['#scDept','dept'],['#scProf','prof']].forEach(([id, f]) => $(id).addEventListener('input', () => { COURSE[f] = $(id).value.trim(); saveCourse(); pushSettings(); }));
+$('#spShow').onclick = () => { const i = $('#spKey'); i.type = i.type === 'password' ? 'text' : 'password'; $('#spShow').textContent = i.type === 'password' ? '보기' : '숨김'; };
+$('#spClose').onclick = () => sd.close();
+sd.addEventListener('click', e => { if (e.target === sd) sd.close(); });
+$('#spForget').onclick = () => {
+  if (!confirm('저장된 API 키를 모두 지울까요? (입력칸도 비워집니다)')) return;
+  AIS.keys = {claude:'',openai:'',gemini:''}; saveAIS(); fillDlg(); pushSettings(); updateGear();
+};
+$('#spCheck').onclick = async () => {
+  readDlg();
+  const p = AIS.provider, key = AIS.keys[p], model = AIS.models[p], st = $('#spStatus');
+  const show = (ok, t) => { st.hidden = false; st.className = 'set-st ' + (ok ? 'ok' : 'ng'); st.textContent = t; };
+  if (!key) return show(false, PROV[p].name + ' API 키를 먼저 입력하세요.');
+  show(true, '확인 중…');
+  try {
+    const m = encodeURIComponent(model);
+    const req = {
+      claude: [`https://api.anthropic.com/v1/models/${m}`, { 'x-api-key':key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' }],
+      openai: [`https://api.openai.com/v1/models/${m}`, { authorization:'Bearer ' + key }],
+      gemini: [`https://generativelanguage.googleapis.com/v1beta/models/${m}`, { 'x-goog-api-key':key }]
+    }[p];
+    const r = await fetch(req[0], { headers: req[1] });
+    if (r.ok) show(true, '연결 성공 — ' + model);
+    else { const j = await r.json().catch(() => ({})); show(false, '실패: ' + (j?.error?.message || ('HTTP ' + r.status))); }
+  } catch (e) { show(false, '연결하지 못했습니다. 인터넷 연결과 키를 확인하세요.'); }
+};
+updateGear();
 
 const m = location.hash.match(/app-(\d\d)/);
 go(m && APPS.some(a => a.id === m[1]) ? m[1] : null, false);
