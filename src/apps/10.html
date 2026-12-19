@@ -466,13 +466,14 @@
         <p id="histWarn" class="hidden glass-ng rounded-2xl px-4 py-2.5 text-[11px] leading-relaxed" role="alert"></p>
         <div class="glass rounded-2xl overflow-hidden">
           <table class="w-full text-xs table-fixed">
-            <colgroup><col class="w-[4.6rem] sm:w-[7.5rem]"><col><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"></colgroup>
+            <colgroup><col class="w-[4.6rem] sm:w-[7.5rem]"><col><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"><col class="w-[2.4rem] sm:w-[3rem]"></colgroup>
             <thead class="bg-[#e4e4e3] text-mute">
               <tr>
                 <th scope="col" class="text-left font-semibold px-3 py-2.5">일시</th>
-                <th scope="col" class="text-left font-semibold px-2 py-2.5">교과목 · 영상 제목</th>
-                <th scope="col" class="font-semibold px-0 py-2.5">퀴즈</th>
+                <th scope="col" class="text-left font-semibold px-2 py-2.5">교과 · 주차</th>
+                <th scope="col" class="font-semibold px-0 py-2.5">문항</th>
                 <th scope="col" class="font-semibold px-0 py-2.5">열기</th>
+                <th scope="col" class="font-semibold px-0 py-2.5">결과</th>
                 <th scope="col" class="font-semibold px-0 py-2.5">HTML</th>
                 <th scope="col" class="font-semibold px-0 py-2.5">수정</th>
                 <th scope="col" class="font-semibold px-0 py-2.5">삭제</th>
@@ -1098,7 +1099,7 @@
 // v1.2.0  STEP 3 편집 모드/시청 모드, 퀴즈 4유형·힌트·통과 조건, 건너뛰기 막기, 자막 표시·검색, AI 요약·챕터, 속도·구간 반복·단축키
 // v1.1.0  STEP 2 AI 연결(Claude·OpenAI·Gemini, 연결 확인·모델 제안), 자막 기반 AI 퀴즈 배치, 키·강의 정보 저장, 접기·펼치기
 // v1.0.0  STEP 1 기본 골격: 유튜브·영상 파일 재생, 팝업 퀴즈, 타임스탬프 노트, 구간 북마크 바, 샘플 데이터
-const APP_VERSION = 'v1.11.0';
+const APP_VERSION = 'v1.12.0';
 const APP_NAME = '10 인터랙티브 학습용 동영상 플레이어';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3107,6 +3108,7 @@ async function saveToHistory() {
   delete snap.hid;
   const entry = { hid: rec.hid || uid(), date: Date.now(), vid: rec.vid, title: rec.title || '(제목 없음)', subject: course.course, quizCount: rec.quizzes.length, snap };
   const i = history.findIndex(h => h.hid === entry.hid);
+  entry.week = (i >= 0 ? history[i].week : null) ?? weekFrom(entry.title, entry.subject);
   if (i >= 0) history[i] = entry; else history.unshift(entry);
   rec.hid = entry.hid;
   $('saveHistory').disabled = true;
@@ -3118,19 +3120,24 @@ async function saveToHistory() {
     : '⚠ 목록에는 넣었지만 이 화면은 브라우저 저장이 막혀 새로고침하면 사라집니다. "💾 전체 백업"으로 파일에 보관하세요.');
 }
 $('saveHistory').onclick = saveToHistory;
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 영상 제목·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.title, h.subject); }
+function resN(h) { try { return gbFiles.filter(f => f.vid === h.vid).length; } catch { return 0; } }   // gbFiles는 아래쪽에서 선언되므로 시작 시점엔 0
 function renderHistory() {
   $('histCount').textContent = history.length;
   const d = t => { const x = new Date(t); return `${pad(x.getMonth() + 1)}.${pad(x.getDate())}<span class="hidden sm:inline"> ${pad(x.getHours())}:${pad(x.getMinutes())}</span>`; };
   $('histBody').innerHTML = history.length ? history.map(h => `
     <tr class="border-t border-black/[0.06] ${rec?.hid === h.hid ? 'bg-[rgba(47,123,246,.06)]' : ''}" data-hid="${h.hid}">
       <td class="px-3 py-2 font-disp text-mute whitespace-nowrap">${d(h.date)}</td>
-      <td class="px-2 py-2 min-w-0"><p class="truncate font-medium" title="${esc(h.title)}">${h.snap?.src?.kind === 'file' ? '📁 ' : ''}${esc(h.title)}</p>${h.subject ? `<p class="truncate text-[10px] text-mute">${esc(h.subject)}</p>` : ''}</td>
-      <td class="text-center font-disp">${h.quizCount}</td>
+      <td class="px-2 py-2 min-w-0"><button type="button" class="block w-full text-left" data-h="week" title="${esc(h.title)} · 눌러서 주차 수정"><p class="truncate font-medium">${esc(h.subject || '과목 미입력')}${weekOf(h) ? ` <span class="font-disp text-[10px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}</p><p class="truncate text-[10px] text-mute">${h.snap?.src?.kind === 'file' ? '📁 ' : ''}${esc(h.title)}</p></button></td>
+      <td class="text-center font-disp" title="퀴즈 수">${h.quizCount}</td>
       <td class="text-center"><button type="button" class="icon-btn" data-h="open" aria-label="시청 모드로 열기" title="열기">▶</button></td>
+      <td class="text-center"><button type="button" class="icon-btn" data-h="res" aria-label="학생 제출 결과 보기 (${resN(h)}명)" title="학생 제출 결과 (${resN(h)}명)">📋${resN(h) ? `<b class="font-disp text-[10px]">${resN(h)}</b>` : ''}</button></td>
       <td class="text-center"><button type="button" class="icon-btn" data-h="html" aria-label="학생용 HTML 내려받기" title="학생용 HTML">↓</button></td>
       <td class="text-center"><button type="button" class="icon-btn" data-h="edit" aria-label="편집 모드로 열기" title="수정">✎</button></td>
       <td class="text-center"><button type="button" class="icon-btn danger" data-h="del" aria-label="기록 삭제" title="삭제">✕</button></td>
-    </tr>`).join('') : '<tr><td colspan="7" class="px-3 py-5 text-center text-mute">저장된 기록이 없습니다. 영상을 열고 <b class="text-ink">히스토리 저장 ★</b>을 누르세요.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="8" class="px-3 py-5 text-center text-mute">저장된 기록이 없습니다. 영상을 열고 <b class="text-ink">히스토리 저장 ★</b>을 누르세요.</td></tr>';
   renderSummaries();
 }
 $('histBody').addEventListener('click', e => {
@@ -3143,6 +3150,13 @@ $('histBody').addEventListener('click', e => {
     openRecord({ ...structuredClone(h.snap), hid: h.hid }, { mode: act === 'edit' ? 'edit' : 'watch' });
     flash($('srcMsg'), 'ok', act === 'edit' ? `✎ "${h.title}"을 편집 모드로 열었습니다. 고친 뒤 "히스토리 저장 ★"을 누르면 이 기록에 덮어씁니다.` : `▶ "${h.title}"을 시청 모드로 열었습니다.`);
     $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (act === 'res') {
+    const gb = $('gradebook');
+    if (gb && !gb.classList.contains('hidden')) gb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else flash($('srcMsg'), 'ok', '아직 불러온 학생 제출 결과가 없습니다. 학생 제출 파일을 불러오면 성적 집계가 나타납니다.');
+  } else if (act === 'week') {
+    const v = prompt('주차를 입력하세요 (예: 4주차)', weekOf(h));
+    if (v !== null) { h.week = v.trim(); bigStore.set(HIST_KEY, history); renderHistory(); }
   } else if (act === 'html') downloadStudentHTML(normRecord(h.snap));
   else if (act === 'del') {
     if (!confirm(`"${h.title}" 기록을 삭제할까요?`)) return;

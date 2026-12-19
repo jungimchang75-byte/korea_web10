@@ -537,7 +537,7 @@
       <div id="body-hist">
         <div class="glass-chip rounded-2xl overflow-x-auto">
           <table class="tbl tbl-cards">
-            <thead><tr><th>일시</th><th>교과목·주제</th><th class="text-center">자료</th><th class="text-center">열기</th><th class="text-center">HTML</th><th class="text-center">수정</th><th class="text-center">삭제</th></tr></thead>
+            <thead><tr><th>일시</th><th>교과 · 주차</th><th class="text-center">문항</th><th class="text-center">열기</th><th class="text-center">결과</th><th class="text-center">HTML</th><th class="text-center">수정</th><th class="text-center">삭제</th></tr></thead>
             <tbody id="histBody"></tbody>
           </table>
         </div>
@@ -790,7 +790,7 @@ window.HELP_IMG = {
 // v1.2.0  STEP 3 추천 질문 자동 생성, TEXT·FILE·URL 자료 쌓기, 출처 칩, 힌트 단계, 스트리밍·중지·다시 생성, 말투·길이·언어
 // v1.1.0  STEP 2 AI 설정 모달(Claude·OpenAI·Gemini), 연결 확인·모델 제안, 설정 저장·내보내기, 접는 패널
 // v1.0.0  STEP 1 기본 골격: 참고자료 패널, 메신저 채팅, 추천 질문, TXT 저장
-const APP_VERSION = 'v1.17.0';
+const APP_VERSION = 'v1.18.0';
 
 // 학생용 파일을 만들 때 쓰는 원본: 스크립트가 화면을 바꾸기 전에 복사 (Tailwind가 넣은 스타일은 제외)
 const SOURCE_HTML = (() => {
@@ -2362,10 +2362,14 @@ function downloadStudent(set) {
   } catch (e) { toast(`챗봇 HTML을 만들지 못했습니다 — ${e.message}`); }
 }
 $('dlStudent').onclick = () => downloadStudent(currentSet());
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 제목·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.title, h.course?.course); }
 function persistHistory() { if (!store.set(KEY_HIST, history) && storageOK) toast('저장 공간이 부족합니다. 오래된 히스토리를 지우거나 설정을 내보내세요.'); }
 $('saveHist').onclick = () => {
   if (!activeMaterials().length) { toast('저장할 참고자료가 없습니다.'); return; }
   const set = { ...currentSet(), at: nowISO() };
+  set.week = history.find(h => h.id === S.editingId)?.week ?? weekFrom(set.title, set.course?.course);
   const i = history.findIndex(h => h.id === S.editingId);
   if (i >= 0) history[i] = { ...set, id: S.editingId };
   else history.unshift({ ...set, id: uid() });
@@ -2390,13 +2394,14 @@ function renderHistory() {
   $('histBody').innerHTML = history.length ? history.map((h, i) => `
     <tr${h.id === S.editingId ? ' style="background:rgba(var(--accent),.07)"' : ''}>
       <td class="whitespace-nowrap text-mute" data-wide>${fmtDT(h.at).replace(' ', ' <br>')}</td>
-      <td class="min-w-[8rem]" data-wide><b class="block text-[12px] font-semibold">${esc(h.title || h.course?.course || '과목 미입력')}</b>${h.course?.course && h.course.course !== h.title ? `<span class="text-[11px] text-mute">${esc(h.course.course)}</span>` : ''}</td>
+      <td class="min-w-[8rem]" data-wide><button type="button" class="block w-full text-left" data-h="week" data-i="${i}" title="눌러서 주차 수정"><b class="block text-[12px] font-semibold">${esc(h.course?.course || h.title || '과목 미입력')}${weekOf(h) ? ` <span class="text-[11px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}</b>${h.title && h.title !== h.course?.course ? `<span class="text-[11px] text-mute">${esc(h.title)}</span>` : ''}</button></td>
       <td class="text-center" data-wide data-label="자료">${h.materials.length}개</td>
       <td class="text-center"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="open" data-i="${i}">열기</button></td>
+      <td class="text-center"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="res" data-i="${i}" title="학생 대화 결과 분석 보기">결과</button></td>
       <td class="text-center"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="html" data-i="${i}" title="이 세트로 챗봇 HTML 내려받기">HTML ↓</button></td>
       <td class="text-center"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="edit" data-i="${i}">수정</button></td>
       <td class="text-center"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="del" data-i="${i}" aria-label="삭제">✕</button></td>
-    </tr>`).join('') : `<tr><td colspan="7" class="text-center text-mute py-6">아직 저장한 세트가 없습니다. 참고자료를 넣고 <b>히스토리 저장</b>을 누르세요.</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="8" class="text-center text-mute py-6">아직 저장한 세트가 없습니다. 참고자료를 넣고 <b>히스토리 저장</b>을 누르세요.</td></tr>`;
 }
 $('histBody').onclick = e => {
   const b = e.target.closest('[data-h]');
@@ -2405,6 +2410,11 @@ $('histBody').onclick = e => {
   if (b.dataset.h === 'open') {
     if (!confirm(`「${h.title}」 세트를 열까요? 지금 패널의 자료는 이 세트로 바뀝니다.`)) return;
     S.editingId = null; loadSet(h); toast(`「${h.title}」 세트를 열었습니다.`);
+  } else if (b.dataset.h === 'res') {
+    toast('학생 대화 파일(JSON)을 불러오면 아래 질문 분석에 결과가 나옵니다.'); $('demoStats').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else if (b.dataset.h === 'week') {
+    const v = prompt('주차를 입력하세요 (예: 4주차)', weekOf(h));
+    if (v !== null) { h.week = v.trim(); persistHistory(); renderHistory(); }
   } else if (b.dataset.h === 'html') downloadStudent(h);
   else if (b.dataset.h === 'edit') {
     S.editingId = h.id; loadSet(h);

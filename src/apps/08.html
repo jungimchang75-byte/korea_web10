@@ -576,13 +576,14 @@
       </div>
       <div class="glass rounded-2xl overflow-hidden">
         <table class="tbl w-full text-xs table-fixed">
-          <colgroup><col class="w-[4.9rem]"><col><col class="w-[2.4rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"></colgroup>
+          <colgroup><col class="w-[4.9rem]"><col><col class="w-[2.4rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"></colgroup>
           <thead>
             <tr>
               <th scope="col" class="text-left font-semibold !px-3">일시</th>
-              <th scope="col" class="text-left font-semibold !px-2">교과목 · 주제</th>
-              <th scope="col" class="font-semibold !px-0.5">사건</th>
+              <th scope="col" class="text-left font-semibold !px-2">교과 · 주차</th>
+              <th scope="col" class="font-semibold !px-0.5">문항</th>
               <th scope="col" class="font-semibold !px-0.5">열기</th>
+              <th scope="col" class="font-semibold !px-0.5">결과</th>
               <th scope="col" class="font-semibold !px-0.5">HTML</th>
               <th scope="col" class="font-semibold !px-0.5">수정</th>
               <th scope="col" class="font-semibold !px-0.5">삭제</th>
@@ -1242,7 +1243,7 @@ function chronoKit() {
 // v1.2.0  STEP 3 제작·탐색: 일괄 등록·자료에서 추출, 세기·10년·1년 확대·축소, 휠·드래그 이동, 연도로 이동, 병렬 트랙, AI 해설·출처·연결선, 발표 모드
 // v1.1.0  STEP 2 AI 연결: 제공자·키·모델·연결 확인, AI 타임라인 초안, 키 저장 끄기·삭제, COURSE INFO, 접기·펼치기
 // v1.0.0  STEP 1 기본 골격: 사건 입력·시간순 자동 정렬·기원전·기간형·상세 팝업·필터·검색·가로/세로·JSON 저장
-const APP_VERSION = 'v1.8.0';
+const APP_VERSION = 'v1.9.0';
 const $ = id => document.getElementById(id);
 const KIT = chronoKit();
 const { esc, fmtYear, fmtYearKo, fmtSpan } = KIT;
@@ -2889,7 +2890,7 @@ function saveToHistory() {
   if (h) Object.assign(h, { at: Date.now(), topic, events: clone(events), world: clone(world), persons: clone(persons) });
   else {
     const id = 'h' + Date.now().toString(36);
-    tlHistory.unshift({ id, at: Date.now(), subject: course.course || '교과목 미지정', topic, events: clone(events), world: clone(world), persons: clone(persons) });
+    tlHistory.unshift({ id, at: Date.now(), subject: course.course || '교과목 미지정', topic, week: weekFrom(topic, course.course), events: clone(events), world: clone(world), persons: clone(persons) });
     histId = id;
   }
   tlTitle = topic;
@@ -2901,6 +2902,9 @@ function saveToHistory() {
   renderSaveState();
   toast(h ? '히스토리의 기록을 최신 내용으로 바꿨습니다.' : 'TIMELINE HISTORY에 저장했습니다.');
 }
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 주제·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.topic, h.subject); }
 function renderHistory(editing = null) {
   const p = n => String(n).padStart(2, '0');
   $('historyCount').textContent = tlHistory.length;
@@ -2909,25 +2913,26 @@ function renderHistory(editing = null) {
     const ed = h.id === editing, cur = h.id === histId;
     const subject = ed
       ? `<input type="text" class="field !py-1 !px-2 !text-xs !rounded-lg" data-h-subject="${h.id}" value="${esc(h.subject)}" aria-label="교과목 수정">
+         <input type="text" class="field !py-1 !px-2 !text-xs !rounded-lg mt-1" data-h-week="${h.id}" value="${esc(weekOf(h))}" aria-label="주차 수정" placeholder="주차 (예: 4주차)">
          <input type="text" class="field !py-1 !px-2 !text-xs !rounded-lg mt-1" data-h-topic="${h.id}" value="${esc(h.topic)}" aria-label="주제 수정" placeholder="타임라인 주제">`
       : `<button type="button" class="linkish block w-full text-left hover:underline underline-offset-2" data-h-open="${h.id}" title="${esc(h.subject)} — ${esc(h.topic)} · 눌러서 열기">
-           <span class="block truncate font-semibold">${cur ? '● ' : ''}${esc(h.subject)}</span><span class="block truncate text-[11px] text-mute">${esc(h.topic)}</span></button>`;
+           <span class="block truncate font-semibold">${cur ? '● ' : ''}${esc(h.subject)}${weekOf(h) ? ` <span class="font-disp text-[11px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}</span><span class="block truncate text-[11px] text-mute">${esc(h.topic)}</span></button>`;
     const btn = (attr, label, title) => `<td class="!px-0.5 text-center"><button type="button" class="pill w-7 h-7 text-[12px]${attr.startsWith('data-h-del') ? ' danger' : ''}" ${attr} title="${title}" aria-label="${esc(h.topic)} ${title}">${label}</button></td>`;
     return `<tr${cur ? ' class="bg-[#f6f6f5]"' : ''}>
       <td class="!px-3 font-disp text-mute whitespace-nowrap" title="${d.toLocaleString('ko-KR')}">${when}</td>
       <td class="!px-2">${subject}</td>
       <td class="!px-0.5 text-center font-disp font-semibold">${h.events.length}</td>
-      ${btn(`data-h-open="${h.id}"`, '↗', '열기')}${btn(`data-h-dl="${h.id}"`, '↓', '학생용 HTML 다운로드')}
+      ${btn(`data-h-open="${h.id}"`, '↗', '열기')}${btn(`data-h-res="${h.id}"`, '📋', '학생 제출 결과(성적 집계) 보기')}${btn(`data-h-dl="${h.id}"`, '↓', '학생용 HTML 다운로드')}
       ${btn(`data-h-${ed ? 'save' : 'edit'}="${h.id}"`, ed ? '✔' : '✎', ed ? '이름 저장' : '이름 수정')}${btn(`data-h-del="${h.id}"`, '✕', '삭제')}
     </tr>`;
-  }).join('') : '<tr><td colspan="7" class="!px-3 !py-6 text-center text-mute">저장한 타임라인이 없습니다. 오른쪽 "히스토리 저장 ★"을 누르세요.</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="!px-3 !py-6 text-center text-mute">저장한 타임라인이 없습니다. 오른쪽 "히스토리 저장 ★"을 누르세요.</td></tr>';
   const inp = document.querySelector('[data-h-subject]');
   if (inp) { inp.focus(); inp.select(); }
 }
 $('historyBody').addEventListener('click', ev => {
   const b = ev.target.closest('button');
   if (!b) return;
-  const id = b.dataset.hOpen || b.dataset.hDl || b.dataset.hEdit || b.dataset.hSave || b.dataset.hDel;
+  const id = b.dataset.hOpen || b.dataset.hRes || b.dataset.hDl || b.dataset.hEdit || b.dataset.hSave || b.dataset.hDel;
   const h = tlHistory.find(x => x.id === id);
   if (!h) return;
   if (b.dataset.hOpen) {
@@ -2938,6 +2943,10 @@ $('historyBody').addEventListener('click', ev => {
     renderHistory();
     $('timelineSec').scrollIntoView({ behavior: smooth(), block: 'start' });
     toast(`"${h.topic}"을(를) 열었습니다.`);
+  } else if (b.dataset.hRes) {
+    const gb = $('gradebook');
+    if (gb && !gb.classList.contains('hidden')) gb.scrollIntoView({ behavior: smooth(), block: 'start' });
+    else toast('아직 불러온 학생 제출 결과가 없습니다. 학생 제출 파일을 불러오면 성적 집계가 나타납니다.');
   } else if (b.dataset.hDl) downloadViewer(h.topic, h.events, h.subject);
   else if (b.dataset.hEdit) renderHistory(h.id);
   else if (b.dataset.hSave) saveHistoryName(h);
@@ -2949,13 +2958,14 @@ $('historyBody').addEventListener('click', ev => {
   }
 });
 $('historyBody').addEventListener('keydown', ev => {
-  if (ev.key === 'Enter' && ev.target.matches('[data-h-subject],[data-h-topic]')) saveHistoryName(tlHistory.find(x => x.id === (ev.target.dataset.hSubject || ev.target.dataset.hTopic)));
-  if (ev.key === 'Escape' && ev.target.matches('[data-h-subject],[data-h-topic]')) renderHistory();
+  if (ev.key === 'Enter' && ev.target.matches('[data-h-subject],[data-h-topic],[data-h-week]')) saveHistoryName(tlHistory.find(x => x.id === (ev.target.dataset.hSubject || ev.target.dataset.hTopic || ev.target.dataset.hWeek)));
+  if (ev.key === 'Escape' && ev.target.matches('[data-h-subject],[data-h-topic],[data-h-week]')) renderHistory();
 });
 function saveHistoryName(h) {
   if (!h) return;
   h.subject = document.querySelector(`[data-h-subject="${h.id}"]`).value.trim() || '교과목 미지정';
   h.topic = document.querySelector(`[data-h-topic="${h.id}"]`).value.trim() || h.topic;
+  const wk = document.querySelector(`[data-h-week="${h.id}"]`); if (wk) h.week = wk.value.trim();
   if (h.id === histId) { tlTitle = h.topic; $('tlTitle').value = h.topic; saveTimeline(); }
   saveHistoryStore(); renderHistory(); renderSaveState();
 }

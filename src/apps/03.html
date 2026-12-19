@@ -440,8 +440,8 @@
         <div class="sec-head">🗂 DECK HISTORY <small>—— 저장한 덱 다시 쓰기</small><span id="histCount" class="ml-auto font-disp text-[11px] text-mute"></span></div>
         <div class="glass rounded-[1.6rem] px-2 sm:px-3 py-2">
           <table class="tbl table-fixed">
-            <colgroup><col class="w-[3.4rem] sm:w-[4.6rem]"><col><col class="w-[2.2rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"></colgroup>
-            <thead><tr><th>일시</th><th>교과목·주제</th><th class="!text-center">카드</th><th class="!text-center">열기</th><th class="!text-center">HTML</th><th class="!text-center">수정</th><th class="!text-center">삭제</th></tr></thead>
+            <colgroup><col class="w-[3.4rem] sm:w-[4.6rem]"><col><col class="w-[2.2rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"><col class="w-[2.3rem] sm:w-[2.6rem]"></colgroup>
+            <thead><tr><th>일시</th><th>교과 · 주차</th><th class="!text-center">문항</th><th class="!text-center">열기</th><th class="!text-center">결과</th><th class="!text-center">HTML</th><th class="!text-center">수정</th><th class="!text-center">삭제</th></tr></thead>
             <tbody id="histBody"></tbody>
           </table>
           <p id="histEmpty" class="px-2 py-4 text-center text-[11px] text-mute">아직 저장한 덱이 없습니다. 덱 도구의 <b>“히스토리 저장”</b>을 누르면 여기에 쌓입니다.</p>
@@ -725,7 +725,7 @@
 // v1.2.0  STEP 3 복습 필터·섞기·앞뒤 바꾸기·단축키·스와이프·약한 카드 우선·AI 추가 설명·TTS·여러 덱
 // v1.1.0  STEP 2 AI 설정(Claude·OpenAI·Gemini)·연결 확인·카드 자동 생성·키 저장·COURSE INFO
 // v1.0.0  STEP 1 기본 골격: 3D 플래시카드·암기 완료/재학습·진도율·CSV 일괄 등록·샘플 10장
-const APP_VERSION = 'v1.18.0';
+const APP_VERSION = 'v1.19.0';
 const PROVIDERS = {
   claude: { name: 'Claude', model: 'claude-sonnet-5-5', placeholder: 'sk-ant-...' },
   openai: { name: 'OpenAI', model: 'gpt-4.1', placeholder: 'sk-...' },
@@ -2426,9 +2426,9 @@ function saveToHistory() {
   if (!deck.cards.length) return toast('카드가 없는 덱은 저장할 수 없습니다.');
   const src = deckSource(deck);
   let h = history.find(x => x.id === deck.historyId);
-  if (h) Object.assign(h, { ts: Date.now(), subject: src.subject, topic: deck.name, tpl: src.tpl, cards: src.cards });
+  if (h) Object.assign(h, { ts: Date.now(), subject: src.subject, topic: deck.name, tpl: src.tpl, cards: src.cards, week: h.week != null ? h.week : weekFrom(deck.name, src.subject) });
   else {
-    h = { id: uid(), ts: Date.now(), subject: src.subject, topic: deck.name, tpl: src.tpl, cards: src.cards };
+    h = { id: uid(), ts: Date.now(), subject: src.subject, topic: deck.name, week: weekFrom(deck.name, src.subject), tpl: src.tpl, cards: src.cards };
     history.unshift(h);
     deck.historyId = h.id;
   }
@@ -2437,6 +2437,10 @@ function saveToHistory() {
   saveData();
   toast(`🗂 "${deck.name}"을 히스토리에 저장했습니다.`);
 }
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 덱 이름·교과명에 적힌 "4주차" 같은 표기를 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.topic, h.subject); }
+function resN(h) { try { return results.filter(r => r.deck?.id === h.id).length; } catch { return 0; } }   // results는 아래쪽에서 선언되므로 시작 시점엔 0
 function renderHistory() {
   $('histEmpty').classList.toggle('hidden', history.length > 0);
   $('histCount').textContent = history.length ? `${history.length}건` : '';
@@ -2446,9 +2450,9 @@ function renderHistory() {
     const name = `${h.subject ? `${h.subject} · ` : ''}${h.topic}`;
     return `<tr>
       <td class="font-disp text-[11px] leading-tight"><span class="block font-semibold">${pad(d.getMonth() + 1)}.${pad(d.getDate())}</span><span class="text-mute">${fmtTime(h.ts)}</span></td>
-      <td class="min-w-0"><span class="block font-semibold leading-snug line-clamp-2">${esc(h.topic)}</span>${h.subject ? `<span class="block text-[10.5px] text-mute truncate">${esc(h.subject)}</span>` : ''}</td>
+      <td class="min-w-0"><button type="button" class="block w-full text-left" data-h="week" data-id="${esc(h.id)}" title="눌러서 교과·주차 수정"><span class="block font-semibold leading-snug truncate">${esc(h.subject || h.topic)}${weekOf(h) ? ` <span class="font-disp text-[10.5px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}</span><span class="block text-[10.5px] text-mute truncate">${esc(h.topic)}</span></button></td>
       <td class="text-center font-disp font-semibold">${h.cards.length}</td>
-      ${ib('open', h.id, `${name} 열기`, '↗', '열기')}${ib('html', h.id, `${name} 학습용 HTML 내려받기`, '↓', 'HTML')}${ib('edit', h.id, `${name} 카드 수정`, '✎', '수정')}${ib('del', h.id, `${name} 삭제`, '✕', '삭제')}
+      ${ib('open', h.id, `${name} 열기`, '↗', '열기')}${ib('res', h.id, `${name} 학생 결과 보기 (${resN(h)}명)`, '📋' + (resN(h) ? resN(h) : ''), '결과' + (resN(h) ? ' ' + resN(h) : ''))}${ib('html', h.id, `${name} 학습용 HTML 내려받기`, '↓', 'HTML')}${ib('edit', h.id, `${name} 카드 수정`, '✎', '수정')}${ib('del', h.id, `${name} 삭제`, '✕', '삭제')}
     </tr>`;
   }).join('');
 }
@@ -2467,6 +2471,8 @@ $('histBody').addEventListener('click', async e => {
   const h = history.find(x => x.id === b.dataset.id);
   if (!h) return;
   if (b.dataset.h === 'open') { openHistory(h); toast(`"${h.topic}" 덱을 열었습니다.`); if (window.innerWidth < 1024) $('studyArea').scrollIntoView(); }
+  else if (b.dataset.h === 'res') { toast(resN(h) ? `"${h.topic}" 결과 ${resN(h)}명 — 아래 학습 집계에서 확인하세요.` : '아직 불러온 학생 결과가 없습니다. 학생 결과 파일(JSON)을 불러오면 집계됩니다.'); $('resultDrop').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  else if (b.dataset.h === 'week') { const v = prompt('주차를 입력하세요 (예: 4주차)', weekOf(h)); if (v !== null) { h.week = v.trim(); renderHistory(); saveData(); } }
   else if (b.dataset.h === 'html') downloadStudyHtml({ id: h.id, title: h.topic, subject: h.subject, tpl: tplOf(h), cards: h.cards });
   else if (b.dataset.h === 'edit') { openHistory(h); openEditor(); }
   else if (b.dataset.h === 'del') {
@@ -2938,6 +2944,7 @@ async function importResults(files) {
   m.className = `rounded-2xl px-3 py-2 text-xs ${bad.length ? 'glass-ng' : 'glass-ok'}`;
   m.textContent = `✔ 결과 파일 ${added}개를 읽었습니다.${bad.length ? ` ✘ 읽지 못한 파일 ${bad.length}개: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ' …' : ''}` : ''}`;
   renderReport();
+  renderHistory();
 }
 function cardStats() {
   const map = new Map();
@@ -2974,7 +2981,7 @@ function renderReport() {
 }
 $('resultFiles').onchange = e => { if (e.target.files.length) importResults([...e.target.files]); e.target.value = ''; };
 $('resultDrop').addEventListener('drop', e => { const f = [...e.dataTransfer.files].filter(x => /\.json$/i.test(x.name)); if (f.length) importResults(f); });
-$('reportClear').onclick = () => { results = []; $('reportMsg').classList.add('hidden'); renderReport(); };
+$('reportClear').onclick = () => { results = []; $('reportMsg').classList.add('hidden'); renderReport(); renderHistory(); };
 $('reportCsv').onclick = () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['[학생별]'], ['덱', '성명', '학과', '학번', '진도율(%)', '암기 완료', '재학습', '미학습', '재학습 누적 횟수', '학습 시간(초)', '학습 시간', '제출 시각'],

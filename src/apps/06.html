@@ -357,7 +357,7 @@
     .tbl.stack tr { display: block; padding: .6rem 0; border-bottom: 1px solid var(--line); }
     .tbl.stack td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .2rem .2rem; }
     .tbl.stack td::before { content: attr(data-label); color: var(--mute); font-weight: 700; flex: none; }
-    .tbl.stack td.acts { justify-content: flex-start; flex-wrap: wrap; padding-top: .5rem; }
+    .tbl.stack td.acts { display: inline-flex; justify-content: flex-start; flex-wrap: wrap; padding-top: .5rem; }
     .tbl.stack td.acts::before { display: none; }
   }
   .ed-card textarea { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; line-height: 1.6; }
@@ -735,7 +735,7 @@
         <div class="sec-head">🗂 EBOOK HISTORY <small>—— 저장한 교재</small><span id="histCount" class="ml-auto font-disp text-mute"></span></div>
         <div class="glass rounded-[1.4rem] p-3 sm:p-4 overflow-x-auto">
           <table class="tbl stack">
-            <thead><tr><th>일시</th><th>교과목·교재명</th><th>장 수</th><th>관리</th></tr></thead>
+            <thead><tr><th>일시</th><th>교과 · 주차</th><th>문항</th><th>열기</th><th>결과</th><th>HTML</th><th>수정</th><th>삭제</th></tr></thead>
             <tbody id="histBody"></tbody>
           </table>
           <p id="histEmpty" class="text-xs text-mute py-3 text-center">아직 저장한 교재가 없습니다. 오른쪽 <b class="text-ink">히스토리 저장</b>을 누르세요.</p>
@@ -945,7 +945,7 @@ const APP_SOURCE = (() => {
 // v1.2.0  STEP 3: 입력 탭(TEXT·FILE·AI 집필), 표·코드·이미지·인용·각주·수식, 확인 문제, 진도율·북마크·이어 읽기, 검색 범위·하이라이트 필터, TTS
 // v1.1.0  STEP 2: AI 설정(Claude·OpenAI·Gemini)·연결 확인·모델 제안, AI 페이지 요약·AI에게 묻기, COURSE INFO, 설정 내보내기/불러오기
 // v1.0.0  STEP 1: 목차 자동 생성, 장·절 페이지, 형광펜·메모·검색, 자동 저장, TXT·MD 내보내기
-const APP_VERSION = 'v1.12.0';
+const APP_VERSION = 'v1.13.0';
 let STUDENT = window.__PAGELAB_BOOK__ || null; // 학생용 파일(또는 공유 링크 #book=)이면 교재 데이터가 들어 있음
 
 const $ = id => document.getElementById(id);
@@ -2701,10 +2701,14 @@ function applyDraft() {
 $('edApply').onclick = applyDraft;
 
 // ---------- EBOOK HISTORY ----------
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 교재명·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.book?.title, h.course); }
 $('histSaveBtn').onclick = () => {
   if (draftDirty && confirm('편집기에 적용하지 않은 변경이 있습니다. 적용한 뒤 저장할까요?')) applyDraft();
   const entry = { hid: uid(), savedAt: Date.now(), course: course.course, book: clone(book) };
   const i = histList.findIndex(h => h.book.id === book.id);
+  entry.week = (i >= 0 ? histList[i].week : null) ?? weekFrom(book.title, course.course);
   if (i >= 0) { entry.hid = histList[i].hid; histList.splice(i, 1); }
   histList.unshift(entry);
   const ok = saveHistory();
@@ -2716,13 +2720,13 @@ function renderHistory() {
   $('histEmpty').classList.toggle('hidden', histList.length > 0);
   $('histBody').innerHTML = histList.map(h => `<tr data-hid="${h.hid}">
     <td data-label="일시" class="font-disp whitespace-nowrap">${fmtTime(h.savedAt)}</td>
-    <td data-label="교과목·교재명" class="min-w-0"><span class="min-w-0 text-right sm:text-left"><span class="block text-[10px] text-mute">${esc(h.course || '과목 미입력')}${h.book.id === book?.id ? ' · 열림' : ''}</span><b class="break-keep">${esc(h.book.title)}</b></span></td>
-    <td data-label="장 수" class="font-disp">${h.book.chapters.length}</td>
-    <td class="acts"><div class="flex flex-wrap gap-1">
-      <button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="open">열기</button>
-      <button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="html">HTML 다운로드</button>
-      <button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="edit">수정</button>
-      <button type="button" class="pill px-2.5 py-1 text-[11px] hover:text-ng" data-h="del">삭제</button></div></td></tr>`).join('');
+    <td data-label="교과 · 주차" class="min-w-0"><button type="button" class="min-w-0 text-right sm:text-left" data-h="week" title="눌러서 주차 수정"><span class="block font-semibold">${esc(h.course || '과목 미입력')}${weekOf(h) ? ` <span class="font-disp text-[11px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}${h.book.id === book?.id ? ' <span class="text-[10px] text-mute font-normal">· 열림</span>' : ''}</span><span class="block text-[11px] text-mute">${esc(h.book.title)}</span></button></td>
+    <td data-label="문항" class="font-disp" title="장 수">${h.book.chapters.length}장</td>
+    <td class="acts"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="open">열기</button></td>
+    <td class="acts"><button type="button" class="pill px-2.5 py-1 text-[11px] opacity-50" data-h="res" title="eBook은 학생 결과를 모으지 않습니다">—</button></td>
+    <td class="acts"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="html" title="학생용 eBook HTML 내려받기">HTML ↓</button></td>
+    <td class="acts"><button type="button" class="pill px-2.5 py-1 text-[11px]" data-h="edit">수정</button></td>
+    <td class="acts"><button type="button" class="pill px-2.5 py-1 text-[11px] hover:text-ng" data-h="del" aria-label="삭제">✕</button></td></tr>`).join('');
 }
 $('histBody').onclick = e => {
   const b = e.target.closest('[data-h]');
@@ -2731,6 +2735,8 @@ $('histBody').onclick = e => {
   if (!h) return;
   const act = b.dataset.h;
   if (act === 'open') { setBook(clone(h.book), { resume: true }); renderHistory(); showView('reader'); toast(`📖 「${h.book.title}」을(를) 열었습니다`); }
+  if (act === 'res') toast('eBook은 학생 결과를 모으지 않습니다. 학생 학습 결과 집계는 03·10번 앱에서 합니다.', 3000);
+  if (act === 'week') { const v = prompt('주차를 입력하세요 (예: 4주차)', weekOf(h)); if (v !== null) { h.week = v.trim(); saveHistory(); renderHistory(); } }
   if (act === 'html') downloadStudent(h.book);
   if (act === 'edit') { setBook(clone(h.book)); renderHistory(); $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('편집기에서 수정한 뒤 변경 적용 → 히스토리 저장을 누르세요', 3500); }
   if (act === 'del' && confirm(`「${h.book.title}」을(를) 히스토리에서 삭제할까요?`)) { histList = histList.filter(x => x !== h); saveHistory(); renderHistory(); renderStudioInfo(); }

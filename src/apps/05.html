@@ -545,7 +545,7 @@
           <p id="historyNote" class="text-[11px] text-mute min-w-0 flex-1">루브릭·팀·평가 결과를 세트로 보관합니다. 같은 세트는 덮어씁니다.</p>
         </div>
         <div class="scroll-x"><table class="tbl min-w-[40rem]">
-          <thead><tr><th>일시</th><th class="l">교과목 · 발표 주제</th><th>팀 수</th><th>평가</th><th>열기</th><th>결과 CSV</th><th>대시보드</th><th>수정</th><th>삭제</th></tr></thead>
+          <thead><tr><th>일시</th><th class="l">교과 · 주차</th><th>문항</th><th>열기</th><th>결과</th><th>HTML</th><th>수정</th><th>삭제</th></tr></thead>
           <tbody id="historyBody"></tbody>
         </table></div>
       </div>
@@ -632,7 +632,7 @@
 // v1.2.0  STEP 3: 루브릭 편집기·AI 루브릭 추천, 팀 일괄 등록·순서 섞기, 자기 팀·중복 평가 차단, 발표 타이머, 극단값 보정·교수 점수 비율
 // v1.1.0  STEP 2: Claude·OpenAI·Gemini 연결 확인·모델 제안, AI 종합 피드백, 키 저장 끄기·삭제, COURSE INFO, 접기·펼치기
 // v1.0.0  STEP 1: 팀 선택·별점+슬라이더 평가·한 줄 피드백·순위표·막대그래프·CSV, 샘플 팀 5개·평가 20건
-const APP_VERSION = 'v2.2.0';
+const APP_VERSION = 'v2.3.0';
 // ?live=방ID 로 열리면 학생 실시간 평가 화면으로 작동
 const LIVE_ID = new URLSearchParams(location.search).get('live');
 
@@ -2147,28 +2147,31 @@ $('saveHistory').onclick = () => {
   if (S.sampleMode) { S.setId = uid('set'); S.sampleMode = false; S.evals.forEach(e => { if (e.setId === 'sample') { e.setId = S.setId; } }); S.teams = S.teams.map(t => ({ ...t })); }
   const data = currentSetData();
   const i = S.history.findIndex(h => h.id === data.id);
+  data.week = (i >= 0 ? S.history[i].week : null) ?? weekFrom(data.title, data.course);
   if (i >= 0) S.history[i] = data; else S.history.unshift(data);
   save();
   renderAll();
   setNote($('historyNote'), 'ok', `✔ "${data.title || data.course || '평가 세트'}"를 히스토리에 ${i >= 0 ? '덮어써' : ''} 저장했습니다.`);
 };
 let editingHistory = null;
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 제목·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.title, h.course); }
 function renderHistory() {
   $('historyBody').innerHTML = S.history.map(h => {
     const cur = h.id === S.setId;
     return `<tr>
       <td class="font-disp whitespace-nowrap text-[12px]">${new Date(h.at).toLocaleString('ko-KR', { year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
       <td class="l">${editingHistory === h.id
-        ? `<input type="text" data-hrename="${esc(h.id)}" value="${esc(h.title)}" class="field !py-1.5 text-[13px]" aria-label="평가 세트 이름">`
-        : `<b class="text-[13px]">${esc(h.course || '과목 미입력')}</b> <span class="text-[12px] text-mute">${esc(h.title || '')}</span>${cur ? ' <span class="glass-chip rounded-full px-2 py-0.5 text-[10px] font-semibold text-[rgb(47,123,246)]">사용 중</span>' : ''}`}</td>
+        ? `<input type="text" data-hrename="${esc(h.id)}" value="${esc(h.title)}" class="field !py-1.5 text-[13px]" aria-label="평가 세트 이름"><input type="text" data-hweek="${esc(h.id)}" value="${esc(weekOf(h))}" class="field !py-1.5 text-[13px] mt-1" aria-label="주차" placeholder="주차 (예: 4주차)">`
+        : `<b class="text-[13px]">${esc(h.course || '과목 미입력')}</b>${weekOf(h) ? ` <span class="font-disp text-[11px] text-mute">· ${esc(weekOf(h))}</span>` : ''} <span class="text-[12px] text-mute">${esc(h.title || '')}</span>${cur ? ' <span class="glass-chip rounded-full px-2 py-0.5 text-[10px] font-semibold text-[rgb(47,123,246)]">사용 중</span>' : ''}`}</td>
       <td class="font-disp">${h.teams.length}</td>
-      <td class="font-disp">${S.evals.filter(e => e.setId === h.id).length}</td>
       <td><button type="button" class="pill sm px-3 text-[11px]" data-hopen="${esc(h.id)}">열기</button></td>
-      <td><button type="button" class="pill sm px-3 text-[11px]" data-hcsv="${esc(h.id)}" aria-label="평가 결과 CSV 다운로드">CSV ↓</button></td>
+      <td><button type="button" class="pill sm px-3 text-[11px]" data-hcsv="${esc(h.id)}" aria-label="평가 결과 CSV 다운로드 (평가 ${S.evals.filter(e => e.setId === h.id).length}건)">CSV ↓${S.evals.some(e => e.setId === h.id) ? ` <b class="font-disp">${S.evals.filter(e => e.setId === h.id).length}</b>` : ''}</button></td>
       <td><button type="button" class="pill sm px-3 text-[11px]" data-hdash="${esc(h.id)}" aria-label="결과 대시보드 HTML 다운로드">HTML ↓</button></td>
       <td><button type="button" class="pill sm px-3 text-[11px]" data-hedit="${esc(h.id)}">${editingHistory === h.id ? '저장' : '수정'}</button></td>
       <td><button type="button" class="pill sm px-3 text-[11px] hover:!text-[#d0544a]" data-hdel="${esc(h.id)}" aria-label="삭제">✕</button></td></tr>`;
-  }).join('') || '<tr><td colspan="9" class="text-mute text-xs py-4">저장한 평가 세트가 없습니다. 루브릭과 팀을 정한 뒤 "현재 평가 세트 저장"을 누르세요.</td></tr>';
+  }).join('') || '<tr><td colspan="8" class="text-mute text-xs py-4">저장한 평가 세트가 없습니다. 루브릭과 팀을 정한 뒤 "현재 평가 세트 저장"을 누르세요.</td></tr>';
   const find = id => S.history.find(h => h.id === id);
   $('historyBody').querySelectorAll('[data-hopen]').forEach(b => b.onclick = () => openSet(find(b.dataset.hopen)));
   $('historyBody').querySelectorAll('[data-hcsv]').forEach(b => b.onclick = () => withSet(find(b.dataset.hcsv), downloadCsv));
@@ -2178,6 +2181,8 @@ function renderHistory() {
     if (editingHistory === h.id) {
       const inp = $('historyBody').querySelector(`[data-hrename="${CSS.escape(h.id)}"]`);
       h.title = inp.value.trim();
+      const wi = $('historyBody').querySelector(`[data-hweek="${CSS.escape(h.id)}"]`);
+      if (wi) h.week = wi.value.trim();
       if (h.id === S.setId) S.setTitle = h.title;
       editingHistory = null;
       save();

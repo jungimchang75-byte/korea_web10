@@ -502,11 +502,11 @@ if (location.hash.startsWith('#quiz=')) document.documentElement.style.visibilit
           <thead class="bg-[#e4e4e3] text-mute">
             <tr>
               <th scope="col" class="text-left font-semibold px-3 py-2.5">일시</th>
-              <th scope="col" class="text-left font-semibold px-2 py-2.5">교과목 · 주제</th>
+              <th scope="col" class="text-left font-semibold px-2 py-2.5">교과 · 주차</th>
               <th scope="col" class="font-semibold px-1 py-2.5">문항</th>
               <th scope="col" class="font-semibold px-1 py-2.5">열기</th>
-              <th scope="col" class="font-semibold px-1 py-2.5">HTML</th>
               <th scope="col" class="font-semibold px-1 py-2.5">결과</th>
+              <th scope="col" class="font-semibold px-1 py-2.5">HTML</th>
               <th scope="col" class="font-semibold px-1 py-2.5">수정</th>
               <th scope="col" class="font-semibold px-1 py-2.5">삭제</th>
             </tr>
@@ -686,7 +686,7 @@ if (location.hash.startsWith('#quiz=')) document.documentElement.style.visibilit
 // v1.1.0  숫자형 유형 추가(8유형), 퀴즈 유형 2열 배치, 문제지·정답지 HWPX(맑은 고딕·표 가운데 정렬·정답 빨간색),
 //         정답지 HTML에 문항별 정답 항상 표시, 성적 집계 화면 겹침 수정, 인쇄용 문제지·Word 내보내기 제거
 // v1.0.0  첫 버전 표시
-const APP_VERSION = 'v1.6.0';
+const APP_VERSION = 'v1.7.0';
 const PROVIDERS = {
   claude: { name: 'Claude', model: 'claude-sonnet-5-5', placeholder: 'sk-ant-...' },
   openai: { name: 'OpenAI', model: 'gpt-4.1', placeholder: 'sk-...' },
@@ -2189,6 +2189,7 @@ function addHistory(items, title) {
     at: Date.now(),
     subject: course.course || title, // 과목명이 있으면 과목명, 없으면 퀴즈 제목
     topic: quizTopic || topicOf({ title }),
+    week: weekFrom(quizTopic, title, course.course),
     title, mode: quizMode, time: quizTime, hints: quizHints, shuffle: quizShuffle,
     items: items.map(plainItem)
   });
@@ -2208,16 +2209,17 @@ function renderHistory(editId = null) {
     const topic = topicOf(h);
     const subject = editing
       ? `<input type="text" class="field !py-1 !px-2 !text-xs !rounded-lg" data-edit-input="${h.id}" value="${esc(h.subject)}" aria-label="교과목 이름 수정">
+         <input type="text" class="field !py-1 !px-2 !text-xs !rounded-lg mt-1" data-edit-week="${h.id}" value="${esc(weekOf(h))}" aria-label="주차 수정" placeholder="주차 (예: 4주차)">
          <input type="text" class="field !py-1 !px-2 !text-xs !rounded-lg mt-1" data-edit-topic="${h.id}" value="${esc(topic)}" aria-label="퀴즈 주제 수정" placeholder="퀴즈 주제">`
-      : `<button type="button" class="block w-full text-left hover:underline underline-offset-2" data-open="${h.id}" title="${esc(h.subject)} — ${esc(topic)} · 눌러서 다시 열기">
-           <span class="block truncate font-semibold">${esc(h.subject)}</span><span class="block truncate text-[11px] text-mute">${esc(topic)}</span></button>`;
+      : `<button type="button" class="block w-full text-left hover:underline underline-offset-2" data-open="${h.id}" title="${esc(h.subject)}${weekOf(h) ? ' · ' + esc(weekOf(h)) : ''} — ${esc(topic)} · 눌러서 다시 열기">
+           <span class="block truncate font-semibold">${esc(h.subject)}${weekOf(h) ? ` <span class="font-disp text-[11px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}</span><span class="block truncate text-[11px] text-mute">${esc(topic)}</span></button>`;
     return `<tr class="border-t border-black/5 hover:bg-[#f6f6f5]">
       <td class="px-3 py-2 font-disp text-mute whitespace-nowrap" title="${d.toLocaleString('ko-KR')}">${when}</td>
       <td class="px-2 py-2">${subject}</td>
       <td class="px-1 py-2 text-center font-disp font-semibold">${h.items.length}</td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-open="${h.id}" title="퀴즈 열기" aria-label="${esc(h.subject)} 퀴즈 열기">↗</button></td>
-      <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-dl="${h.id}" title="문제지 HTML 다운로드" aria-label="${esc(h.subject)} 문제지 HTML 다운로드">↓</button></td>
       <td class="px-0.5 py-2 text-center">${(() => { const n = resultsOf(h).length; return `<button type="button" class="pill relative w-7 h-7 text-[12px]" data-res="${h.id}" title="학생 풀이 결과 보기 (${n}명)" aria-label="${esc(h.subject)} 학생 풀이 결과 보기, ${n}명">📋${n ? `<span class="absolute -top-1.5 -right-1.5 min-w-[1.05rem] h-[1.05rem] px-0.5 rounded-full text-[9px] leading-[1.05rem] font-bold text-white" style="background:rgb(var(--accent))">${n}</span>` : ''}</button>`; })()}</td>
+      <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-dl="${h.id}" title="문제지 HTML 다운로드" aria-label="${esc(h.subject)} 문제지 HTML 다운로드">↓</button></td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px]" data-${editing ? 'save' : 'edit'}="${h.id}" title="${editing ? '이름 저장' : '교과목 이름 수정'}" aria-label="${editing ? '이름 저장' : `${esc(h.subject)} 이름 수정`}">${editing ? '✔' : '✎'}</button></td>
       <td class="px-0.5 py-2 text-center"><button type="button" class="pill w-7 h-7 text-[12px] hover:!text-[#d0544a]" data-del="${h.id}" title="기록 삭제" aria-label="${esc(h.subject)} 기록 삭제">✕</button></td>
     </tr>`;
@@ -2228,11 +2230,16 @@ function renderHistory(editId = null) {
 
 // 주제가 없던 예전 기록: 제목에서 " · 난이도"를 뗀 값
 const topicOf = h => h.topic || String(h.title || '').replace(/ · (쉬움|보통|어려움)$/, '');
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 주제·제목·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+const weekFrom = (...texts) => { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; };
+const weekOf = h => (h.week != null ? h.week : weekFrom(h.topic, h.title, h.subject));
 
 function saveSubject(id) {
   const h = quizHistory.find(x => x.id === id);
   const v = document.querySelector(`[data-edit-input="${id}"]`)?.value.trim();
   const t = document.querySelector(`[data-edit-topic="${id}"]`)?.value.trim();
+  const w = document.querySelector(`[data-edit-week="${id}"]`)?.value.trim();
+  if (h && w != null) h.week = w;
   if (h && v) h.subject = v;
   if (h && t) h.topic = t;
   saveHistory();
@@ -2262,14 +2269,14 @@ $('historyBody').addEventListener('click', e => {
   }
 });
 $('historyBody').addEventListener('keydown', e => {
-  const id = e.target.dataset?.editInput || e.target.dataset?.editTopic;
+  const id = e.target.dataset?.editInput || e.target.dataset?.editTopic || e.target.dataset?.editWeek;
   if (!id) return;
   if (e.key === 'Enter') saveSubject(id);
   if (e.key === 'Escape') renderHistory();
 });
 
 $('historyNote').textContent = storageOK
-  ? '↗ 열기 · ↓ 문제지 HTML · 📋 학생 풀이 결과(CSV) · ✎ 교과목·주제 수정 · ✕ 삭제. 최근 30개까지 이 브라우저에 저장됩니다.'
+  ? '↗ 열기 · 📋 학생 풀이 결과(CSV) · ↓ 문제지 HTML · ✎ 교과·주차·주제 수정 · ✕ 삭제. 최근 30개까지 이 브라우저에 저장됩니다.'
   : '⚠ 지금 화면은 브라우저 저장이 막혀 있어 기록이 새로고침하면 사라집니다. quiz.html을 크롬·엣지에서 직접 여세요.';
 // 첫 renderHistory()는 results를 읽으므로 풀이 결과 팝업 코드 뒤에서 호출
 

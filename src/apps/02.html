@@ -171,7 +171,7 @@
   <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-[1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-3">
     <div class="min-w-0">
       <p class="text-[11px] font-bold tracking-tight">대학 수업 참여형 도구 · 실시간 응답</p>
-      <p class="flex items-baseline gap-2"><span class="font-disp text-2xl font-medium tracking-[0.3em] leading-tight select-none">LIVEPOLL</span><span id="verChip" class="chip !px-2 !py-0.5 font-disp !text-[10px]">v1.9.0</span></p>
+      <p class="flex items-baseline gap-2"><span class="font-disp text-2xl font-medium tracking-[0.3em] leading-tight select-none">LIVEPOLL</span><span id="verChip" class="chip !px-2 !py-0.5 font-disp !text-[10px]">v1.10.0</span></p>
       <p class="text-[10px] text-muted">Presented by Live Vote &amp; Quiz</p>
     </div>
     <h1 class="col-span-2 md:col-span-1 order-3 md:order-none flex items-center gap-3 md:justify-center min-w-0">
@@ -442,7 +442,7 @@
       </div>
       <div class="tbl-wrap overflow-x-auto">
         <table class="tbl" style="min-width:820px">
-          <thead><tr><th>일시</th><th>회차</th><th>질문</th><th>참여</th><th>정답률</th><th>보기별 득표</th><th>다시 열기 · 삭제</th></tr></thead>
+          <thead><tr><th>일시</th><th>교과 · 주차</th><th>문항</th><th>열기</th><th>결과</th><th>HTML</th><th>수정</th><th>삭제</th></tr></thead>
           <tbody id="histBody"></tbody>
         </table>
         <p id="histEmpty" class="text-sm text-muted text-center py-8" hidden>아직 저장된 결과가 없습니다.</p>
@@ -554,7 +554,7 @@
 // v1.5.1  디자인 통일: QUIZLAB(01) 스타일 — 앞면 돌출 표면, Inter+Noto Sans KR, 영문 섹션 헤더, 세그먼트 탭, 전체 폭 헤더·푸터, 날짜 표시
 // v1.5.0  결과 저장·QUIZ HISTORY·질문 세트·회차 리포트·문항 편집기
 // v1.4.0  소프트 UI 디자인 · v1.3.0 질문 유형·타이머·단축키 · v1.2.0 AI·MQTT 중계 · v1.0.0 기본 골격
-const VERSION = '1.9.0';
+const VERSION = '1.10.0';
 const TIMES = [0, 10, 20, 30, 60, 90, 120];
 const TYPE_LABEL = { single: '단일 선택', multi: '복수 선택', ox: 'OX', word: '워드클라우드' };
 const LETTERS = 'ABCDEF';
@@ -1226,14 +1226,13 @@ function renderHistory() {
     const votes = h.type === 'word'
       ? Object.entries(h.words || {}).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w, c]) => `${esc(w)} ${c}`).join(' · ') || '-'
       : h.options.map((o, i) => `<span style="${h.correct.includes(i) ? 'color:var(--ok);font-weight:700' : ''}">${h.type === 'ox' ? o : LETTERS[i]} ${h.counts[i] || 0}</span>`).join(' · ');
+    const rateColor = h.rate == null ? 'var(--muted)' : h.rate >= .5 ? 'var(--ok)' : 'var(--bad)';
+    const ib = (act, label, text, extra = '') => `<td class="whitespace-nowrap text-center"><button type="button" class="pill pill-sm"${extra ? ` style="${extra}"` : ''} data-act="${act}" data-id="${h.id}" title="${label}" aria-label="${label}">${text}</button></td>`;
     return `<tr>
       <td class="whitespace-nowrap text-muted">${fmtTime(h.ts)}</td>
-      <td class="whitespace-nowrap">${esc(h.session)}</td>
-      <td style="min-width:220px;max-width:340px;overflow-wrap:anywhere"><span class="chip mr-1">${TYPE_LABEL[h.type]}</span>${esc(h.text)}</td>
-      <td class="whitespace-nowrap font-bold">${h.total}명</td>
-      <td class="whitespace-nowrap font-bold" style="color:${h.rate == null ? 'var(--muted)' : h.rate >= .5 ? 'var(--ok)' : 'var(--bad)'}">${pct(h.rate)}</td>
-      <td style="min-width:160px">${votes}</td>
-      <td class="whitespace-nowrap"><button type="button" class="pill pill-sm" data-act="h-reopen" data-id="${h.id}">다시 열기</button> <button type="button" class="pill pill-sm" data-act="h-del" data-id="${h.id}" style="color:var(--bad)">삭제</button></td>
+      <td class="whitespace-nowrap" title="회차 이름에 '4주차'처럼 주차를 적으면 함께 표시됩니다 · ✎ 수정으로 바꿀 수 있습니다">${esc(h.session)}</td>
+      <td style="min-width:220px;max-width:340px;overflow-wrap:anywhere"><span class="chip mr-1">${TYPE_LABEL[h.type]}</span>${esc(h.text)}<span class="block text-xs text-muted mt-1"><b style="color:var(--text)">${h.total}명</b> · <b style="color:${rateColor}">${pct(h.rate)}</b> · ${votes}</span></td>
+      ${ib('h-reopen', '이 질문 다시 열기', '다시 열기')}${ib('h-res', '이 회차의 정답률 리포트 보기', '📊')}${ib('h-html', '이 회차의 리포트 HTML 내려받기', '↓')}${ib('h-edit', '회차(교과·주차) 이름 수정', '✎')}${ib('h-del', '삭제', '✕', 'color:var(--bad)')}
     </tr>`;
   }).join('');
   renderReport();
@@ -1793,6 +1792,9 @@ document.addEventListener('click', e => {
     case 'new-room': ask('새 방 코드를 만들까요? 학생들은 새 QR로 다시 접속해야 합니다.', '새로 만들기').then(ok => { if (!ok) return; Bus.unsub(Bus.topic(S.room, 'client')); S.room = genRoom(); S.roster = {}; phase = 'lobby'; Bus.join(S.room); Bus.sub(Bus.topic(S.room, 'client')); saveHost(); broadcastState(); renderRoomPanel(); }); break;
     // history
     case 'h-reopen': reopenHistory(id); break;
+    case 'h-res': { const e = getHist().find(h => h.id === id); if (!e) break; $('#reportSession').value = e.session; renderReport(); $('#reportSession').scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
+    case 'h-html': { const e = getHist().find(h => h.id === id); if (!e) break; $('#reportSession').value = e.session; renderReport(); downloadHTML(); break; }
+    case 'h-edit': { const H = getHist(), e = H.find(h => h.id === id); if (!e) break; const v = prompt('교과 · 주차(회차 이름)를 입력하세요 (예: 인공지능개론 4주차)', e.session); if (v !== null && v.trim()) { e.session = v.trim().slice(0, 60); LS.set('lp_history', H); renderHistory(); } break; }
     case 'h-del': ask('이 기록을 삭제할까요?', '삭제', true).then(ok => { if (ok) { LS.set('lp_history', getHist().filter(h => h.id !== id)); renderHistory(); } }); break;
     case 'hist-clear': if (getHist().length) ask('모든 기록을 삭제할까요? 되돌릴 수 없습니다.', '모두 삭제', true).then(ok => { if (ok) { LS.set('lp_history', []); renderHistory(); } }); break;
     case 'dl-csv': downloadCSV(); break;

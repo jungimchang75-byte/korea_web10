@@ -475,13 +475,14 @@
       </div>
       <div class="glass rounded-2xl overflow-hidden">
         <table class="w-full text-xs table-fixed">
-          <colgroup><col class="w-[4.6rem]"><col><col class="w-[2.4rem]"><col class="w-[2.3rem]"><col class="w-[2.5rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"></colgroup>
+          <colgroup><col class="w-[4.6rem]"><col><col class="w-[2.4rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.5rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"></colgroup>
           <thead class="bg-[#e4e4e3] text-mute">
             <tr>
               <th scope="col" class="text-left font-semibold px-2.5 py-2.5">일시</th>
-              <th scope="col" class="text-left font-semibold px-1.5 py-2.5">교과목 · 주제</th>
-              <th scope="col" class="font-semibold px-0.5 py-2.5">노드</th>
+              <th scope="col" class="text-left font-semibold px-1.5 py-2.5">교과 · 주차</th>
+              <th scope="col" class="font-semibold px-0.5 py-2.5">문항</th>
               <th scope="col" class="font-semibold px-0.5 py-2.5">열기</th>
+              <th scope="col" class="font-semibold px-0.5 py-2.5">결과</th>
               <th scope="col" class="font-semibold px-0.5 py-2.5">HTML</th>
               <th scope="col" class="font-semibold px-0.5 py-2.5">수정</th>
               <th scope="col" class="font-semibold px-0.5 py-2.5">삭제</th>
@@ -2144,7 +2145,7 @@ const HWPX_TPL = {"header": "<?xml version='1.0' encoding='UTF-8'?><hh:head xmln
 // v1.2.0  STEP 3 편집: 자유/마인드맵/위계형 자동 정렬, 단축키, 영역 선택, 모양·크기·아이콘·접기, 개요 ↔ 지도, 자료에서 지도, AI 점검, 검색, 미니맵
 // v1.1.0  STEP 2 AI: Claude·OpenAI·Gemini, 연결 확인·모델 제안, AI 초안·가지 뻗기, 키 저장 끄기·삭제, COURSE INFO, 설정 내보내기/불러오기
 // v1.0.0  STEP 1 기본 골격: 무한 캔버스, 노드·연결·관계 이름, 8색, 메모 패널, 샘플 지도, 자동 저장, PNG 저장
-const APP_VERSION = 'v1.16.0';
+const APP_VERSION = 'v1.17.0';
 const APP_TITLE = '09 인터랙티브 개념 지도·마인드맵 제작기';
 
 const $ = id => document.getElementById(id);
@@ -3741,9 +3742,10 @@ function renderHistory() {
   const btn = (act, id, label, icon) => `<button type="button" class="ibtn pill !shadow-none hover:!shadow-[var(--raise-sm)]" data-h="${act}" data-id="${esc(id)}" aria-label="${label}" title="${label}">${icon}</button>`;
   const row = h => `<tr class="border-t border-black/5${h.id === editingHistoryId ? ' bg-[rgba(47,123,246,.06)]' : ''}">
     <td class="px-2.5 py-2 font-disp text-[11px] leading-tight">${fmt(h.savedAt)}</td>
-    <td class="px-1.5 py-2 min-w-0"><p class="truncate font-semibold">${esc(h.title || '제목 없음')}</p><p class="truncate text-[10px] text-mute">${h.week ? `<b class="text-ink">${weekLabel(h.week)}</b> · ` : ''}${esc(h.course || '과목 미입력')}</p></td>
-    <td class="text-center font-disp">${h.nodes}</td>
+    <td class="px-1.5 py-2 min-w-0"><p class="truncate font-semibold">${esc(h.course || '과목 미입력')}${h.week ? ` <span class="font-disp text-[10px] text-mute font-normal">· ${weekLabel(h.week)}</span>` : ''}</p><p class="truncate text-[10px] text-mute">${esc(h.title || '제목 없음')}</p></td>
+    <td class="text-center font-disp" title="노드 수">${h.nodes}</td>
     <td class="text-center">${btn('open', h.id, '열기', '↗')}</td>
+    <td class="text-center">${btn('res', h.id, '개념 지도는 학생 결과를 모으지 않습니다', '—')}</td>
     <td class="text-center">${btn('html', h.id, 'HTML 다운로드', '↓')}</td>
     <td class="text-center">${btn('edit', h.id, '수정', '✎')}</td>
     <td class="text-center">${btn('del', h.id, '삭제', '×')}</td></tr>`;
@@ -3754,11 +3756,11 @@ function renderHistory() {
     let cur = null;
     sorted.forEach(h => {
       const w = Number(h.week) || 0;
-      if (w !== cur) { cur = w; html += `<tr><td colspan="7" class="px-2.5 py-1.5 bg-[#e9e9e8] text-[11px] font-bold">${weekLabel(w)} <span class="font-normal text-mute">· ${sorted.filter(x => (Number(x.week) || 0) === w).length}개</span></td></tr>`; }
+      if (w !== cur) { cur = w; html += `<tr><td colspan="8" class="px-2.5 py-1.5 bg-[#e9e9e8] text-[11px] font-bold">${weekLabel(w)} <span class="font-normal text-mute">· ${sorted.filter(x => (Number(x.week) || 0) === w).length}개</span></td></tr>`; }
       html += row(h);
     });
   } else html = list.map(row).join('');
-  $('historyBody').innerHTML = html || '<tr><td colspan="7" class="px-3 py-5 text-center text-mute">아직 보관한 지도가 없습니다. 지도 위의 “히스토리 저장 ★”을 누르세요.</td></tr>';
+  $('historyBody').innerHTML = html || '<tr><td colspan="8" class="px-3 py-5 text-center text-mute">아직 보관한 지도가 없습니다. 지도 위의 “히스토리 저장 ★”을 누르세요.</td></tr>';
   $('historyNote').textContent = storageOK ? `최근 ${HISTORY_MAX}개까지 이 브라우저에 보관합니다. “수정”으로 연 지도는 저장하면 그 기록을 덮어씁니다. 다른 컴퓨터로 옮길 때는 “전체 백업”을 쓰세요.` : '⚠ 브라우저 저장이 막혀 있어 새로고침하면 히스토리가 사라집니다. “전체 백업”이나 HTML 다운로드로 보관하세요.';
 }
 $('histCourse').onchange = () => { histCourse = $('histCourse').value; renderHistory(); };
@@ -3795,6 +3797,8 @@ $('historyBody').onclick = async e => {
     if (!(await confirmBox(b.dataset.h === 'open' ? '지도 열기' : '지도 수정', `지금 지도를 “${esc(h.title)}”(으)로 바꿉니다.${b.dataset.h === 'edit' ? ' 고친 뒤 “히스토리 덮어쓰기”를 누르면 이 기록이 바뀝니다.' : ' 복사본으로 열려 기록은 그대로 남습니다.'} 지금 지도를 보관하지 않았다면 먼저 히스토리 저장하세요.`, '열기'))) return;
     openMapData(h, b.dataset.h === 'edit' ? h.id : null);
     toast(b.dataset.h === 'edit' ? '수정 모드로 열었습니다.' : '지도를 열었습니다.', 'ok');
+  } else if (b.dataset.h === 'res') {
+    toast('개념 지도는 학생 결과를 모으지 않습니다. 학생 학습 결과 집계는 03·10번 앱에서 합니다.');
   } else if (b.dataset.h === 'html') {
     downloadText(buildViewerHTML(h), `개념지도_${safeName(h.title)}.html`, 'text/html');
   } else if (b.dataset.h === 'del') {

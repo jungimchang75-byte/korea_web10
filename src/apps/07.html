@@ -420,13 +420,14 @@
       </div>
       <div class="glass rounded-2xl overflow-hidden">
         <table class="w-full text-xs table-fixed tbl">
-          <colgroup><col class="w-[4.9rem]"><col><col class="w-[2.4rem]"><col class="w-[2.3rem]"><col class="w-[2.9rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"></colgroup>
+          <colgroup><col class="w-[4.9rem]"><col><col class="w-[2.4rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"><col class="w-[2.3rem]"></colgroup>
           <thead><tr>
             <th scope="col" class="text-left !px-3">일시</th>
-            <th scope="col" class="text-left !px-2 truncate">교과목 · 과제</th>
-            <th scope="col" class="!px-1">인원</th>
+            <th scope="col" class="text-left !px-2 truncate">교과 · 주차</th>
+            <th scope="col" class="!px-1">문항</th>
             <th scope="col" class="!px-1">열기</th>
-            <th scope="col" class="!px-1">보고서</th>
+            <th scope="col" class="!px-1">결과</th>
+            <th scope="col" class="!px-1">HTML</th>
             <th scope="col" class="!px-1">수정</th>
             <th scope="col" class="!px-1">삭제</th>
           </tr></thead>
@@ -856,7 +857,7 @@ window.HELP_IMG = {
 //         수정안 적용·무시와 본문 강조, 피드백 강도·언어, 재채점 비교 차트
 // v1.1.0  STEP 2 AI 연결(Claude·OpenAI·Gemini, 연결 확인·모델 제안), JSON 재요청, 키 저장 설정, COURSE INFO 저장·내보내기
 // v1.0.0  STEP 1 기본 골격: 에세이 입력·실시간 통계, 레이더 차트·영역별 피드백·문장 수정 카드, 샘플 모드, 루브릭 모달
-const APP_VERSION = 'v1.9.0';
+const APP_VERSION = 'v1.10.0';
 const BOOT = window.__BOOT__ || null;
 const STUDENT = BOOT?.mode === 'student';
 // 학생용 HTML을 만들 원본: 스크립트가 화면을 바꾸기 전에 문서를 그대로 복사
@@ -3029,8 +3030,12 @@ function currentSet() {
   return { course: clone(course), rubric: clone(rubric),
     rows: batchRows.map(r => ({ ...clone(r), status: r.status === '채점 중' ? '대기' : r.status })) };
 }
+// 주차: 입력해 둔 값이 있으면 그것, 없으면 과제명·교과명에 적힌 "4주차" 같은 표기를 찾아 쓴다
+function weekFrom(...texts) { for (const t of texts) { const m = String(t || '').match(/(\d{1,2})\s*주\s*차|제\s*(\d{1,2})\s*주/); if (m) return (m[1] || m[2]) + '주차'; } return ''; }
+function weekOf(h) { return h.week != null ? h.week : weekFrom(h.course?.title, h.course?.course); }
 function saveHistory() {
   const set = currentSet();
+  set.week = histList.find(x => x.id === editingId)?.week ?? weekFrom(course.title, course.course);
   const name = [course.course, course.title].filter(Boolean).join(' · ');
   if (!name && !confirm('과목명·과제명이 비어 있습니다. 그대로 저장할까요?')) return;
   if (editingId && histList.some(h => h.id === editingId)) {
@@ -3070,11 +3075,11 @@ function renderHistory() {
     const icon = (act, label, sym, extra = '') => `<td class="text-center !px-1"><button type="button" data-h="${act}" data-id="${h.id}" class="pill w-7 h-7 text-[11px] ${extra}" title="${label}" aria-label="${label}">${sym}</button></td>`;
     return `<tr>
       <td class="font-disp text-[11px] !px-3 leading-4">${d.getFullYear() % 100}.${p(d.getMonth() + 1)}.${p(d.getDate())}<span class="block text-mute">${p(d.getHours())}:${p(d.getMinutes())}</span></td>
-      <td class="!px-2 min-w-0"><p class="truncate font-bold">${esc(h.course.course) || '—'}</p><p class="truncate text-[10px] text-mute">${esc(h.course.title) || '과제명 없음'} · ${h.rubric.criteria.length}영역</p></td>
-      <td class="text-center font-disp !px-1">${n}</td>
-      ${icon('open', '열기', '↗')}${icon('report', '분석 결과 보고서 보기', '📊')}${icon('edit', '수정', '✎')}${icon('del', '삭제', '×', 'pill-danger')}
+      <td class="!px-2 min-w-0"><button type="button" class="block w-full text-left" data-h="week" data-id="${h.id}" title="눌러서 주차 수정"><p class="truncate font-bold">${esc(h.course.course) || '—'}${weekOf(h) ? ` <span class="font-disp text-[10px] text-mute font-normal">· ${esc(weekOf(h))}</span>` : ''}</p><p class="truncate text-[10px] text-mute">${esc(h.course.title) || '과제명 없음'} · ${h.rubric.criteria.length}영역</p></button></td>
+      <td class="text-center font-disp !px-1" title="채점한 인원">${n}</td>
+      ${icon('open', '열기', '↗')}${icon('report', '분석 결과 보고서 보기', '📊')}${icon('html', '분석 결과 보고서 HTML 내려받기', '↓')}${icon('edit', '수정', '✎')}${icon('del', '삭제', '×', 'pill-danger')}
     </tr>`;
-  }).join('') : '<tr><td colspan="7" class="text-center text-mute py-5">저장한 채점 세트가 없습니다. 루브릭·과제를 정한 뒤 "히스토리 저장"을 누르세요.</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="text-center text-mute py-5">저장한 채점 세트가 없습니다. 루브릭·과제를 정한 뒤 "히스토리 저장"을 누르세요.</td></tr>';
 }
 $('historyBody').addEventListener('click', e => {
   const b = e.target.closest('[data-h]');
@@ -3087,6 +3092,12 @@ $('historyBody').addEventListener('click', e => {
     loadSet(h);
     $('historyNote').textContent = `↗ "${name}" 세트를 열었습니다.`;
     (h.rows?.length ? $('batch') : $('rubricList')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (b.dataset.h === 'week') {
+    const v = prompt('주차를 입력하세요 (예: 4주차)', weekOf(h));
+    if (v !== null) { h.week = v.trim(); saveHistoryList(); renderHistory(); }
+  } else if (b.dataset.h === 'html') {
+    if (!(h.rows || []).some(r => r.result)) return toast('채점한 결과가 없어 보고서를 만들 수 없습니다.');
+    download(buildReportHTML(h), `분석보고서_${h.course.course || '과목'}_${h.course.title || '과제'}.html`);
   } else if (b.dataset.h === 'report') {
     showReport(h);
   } else if (b.dataset.h === 'edit') {
