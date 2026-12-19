@@ -212,6 +212,34 @@
   .ed-row { border-radius: 1.4rem; padding: .9rem; background: var(--face); box-shadow: var(--raise-sm); border: 1px solid rgba(0,0,0,.04); }
   .spinner { display: inline-block; border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; width: .95rem; height: .95rem; animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* ---------- 카드 제작 모션: 생성 중 무대 + 완료 시 카드 뿌리기 ---------- */
+  #cardWrap { position: relative; }
+  .genfx { position: absolute; inset: 0; z-index: 20; border-radius: 2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+    background: rgba(236,236,235,.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: gf-in .35s ease-out; }
+  .genfx[hidden] { display: none; }
+  .gf-deck { position: relative; width: 9.5rem; height: 12.5rem; perspective: 900px; }
+  .gf-card { position: absolute; inset: 0; border-radius: 1.2rem; background: var(--face); border: 1px solid rgba(0,0,0,.05); box-shadow: var(--raise); transform-origin: 50% 90%; }
+  .gf-card.c3 { transform: translate(14px,10px) rotate(7deg); animation: gf-fan3 2.4s ease-in-out infinite; }
+  .gf-card.c2 { transform: translate(-12px,6px) rotate(-6deg); animation: gf-fan2 2.4s ease-in-out infinite; }
+  .gf-card.c1 { display: flex; flex-direction: column; gap: .55rem; padding: 1.5rem 1.1rem; animation: gf-flip 2.4s ease-in-out infinite; }
+  .gf-card.c1 b { height: 1.1rem; width: 55%; border-radius: 9999px; background: rgba(var(--accent),.35); }
+  .gf-card.c1 s { height: .55rem; border-radius: 9999px; background: var(--sunk); position: relative; overflow: hidden; text-decoration: none; }
+  .gf-card.c1 s:nth-of-type(2) { width: 82%; } .gf-card.c1 s:nth-of-type(3) { width: 64%; }
+  .gf-card.c1 s::after, .gf-card.c1 b::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent); transform: translateX(-100%); animation: gf-shine 1.4s ease-in-out infinite; }
+  .gf-card.c1 b { position: relative; overflow: hidden; }
+  .gf-orb { position: absolute; left: 50%; top: 50%; font-size: 1.35rem; margin: -.7rem 0 0 -.7rem; animation: gf-orbit 3.6s linear infinite; }
+  .gf-orb.o2 { animation-delay: -.9s; } .gf-orb.o3 { animation-delay: -1.8s; } .gf-orb.o4 { animation-delay: -2.7s; }
+  .gf-t { font-size: .85rem; font-weight: 700; }
+  .gf-bar { width: min(15rem, 70%); height: .55rem; border-radius: 9999px; background: var(--sunk); box-shadow: var(--press); overflow: hidden; }
+  .gf-bar i { display: block; height: 100%; width: 6%; border-radius: inherit; background: linear-gradient(90deg, rgba(var(--accent),.7), rgba(var(--accent),1)); transition: width .6s cubic-bezier(.2,.8,.3,1); }
+  .dealcard { position: absolute; left: 50%; top: 46%; width: 8.5rem; height: 11.5rem; border-radius: 1.1rem; background: var(--face); border: 1px solid rgba(0,0,0,.06); box-shadow: var(--raise); display: grid; place-items: center; font-size: 2.2rem; }
+  @keyframes gf-in { from { opacity: 0; } }
+  @keyframes gf-flip { 0%,100% { transform: translateY(0) rotateY(0); } 25% { transform: translateY(-10px) rotateY(0); } 50% { transform: translateY(-10px) rotateY(180deg); } 75% { transform: translateY(0) rotateY(360deg); } }
+  @keyframes gf-fan3 { 0%,100% { transform: translate(14px,10px) rotate(7deg); } 50% { transform: translate(30px,4px) rotate(15deg); } }
+  @keyframes gf-fan2 { 0%,100% { transform: translate(-12px,6px) rotate(-6deg); } 50% { transform: translate(-28px,2px) rotate(-14deg); } }
+  @keyframes gf-shine { to { transform: translateX(100%); } }
+  @keyframes gf-orbit { from { transform: rotate(0) translateX(6.6rem) rotate(0); } to { transform: rotate(360deg) translateX(6.6rem) rotate(-360deg); } }
+  @media (prefers-reduced-motion: reduce) { .genfx, .gf-card, .gf-orb, .gf-card.c1 s::after, .gf-card.c1 b::after { animation: none !important; } .gf-orb { display: none; } .gf-bar i { transition: none; } }
   #toast { transition: opacity .25s, transform .25s; }
   #toast.hide { opacity: 0; transform: translate(-50%, .5rem); pointer-events: none; }
   .drop.dragging { box-shadow: var(--focus) !important; }
@@ -490,6 +518,15 @@
 
     <!-- 카드 -->
     <div id="cardWrap">
+      <div id="genFx" class="genfx" hidden role="status" aria-live="polite">
+        <div class="gf-deck" aria-hidden="true">
+          <i class="gf-card c3"></i><i class="gf-card c2"></i>
+          <i class="gf-card c1"><b></b><s></s><s></s><s></s></i>
+          <span class="gf-orb o1">📚</span><span class="gf-orb o2">💡</span><span class="gf-orb o3">✨</span><span class="gf-orb o4">🧠</span>
+        </div>
+        <p class="gf-t" id="gfText">카드를 만드는 중…</p>
+        <div class="gf-bar" aria-hidden="true"><i id="gfBar"></i></div>
+      </div>
       <div id="scene" class="scene h-[28rem] sm:h-[29rem]" tabindex="0" role="group" aria-roledescription="플래시카드" aria-label="플래시카드: 클릭하거나 Space로 뒤집기">
         <div id="tilt" class="tilt"><div id="mover" class="mover">
           <div id="flip" class="flip">
@@ -663,6 +700,7 @@
 
 <script>
 // 화면·내려받는 파일에 표시되는 앱 버전. 수정할 때마다 올림: 새 기능 → 둘째 자리, 고침·디자인 → 셋째 자리
+// v1.18.0 카드 제작 모션: 생성 중 무대(떠다니는 카드·진행 막대), 완료 시 카드가 부채꼴로 펼쳐지며 불꽃
 // v1.17.0 헤더에 사용법 팝업 추가(8단계 설명 + 작은 화면 캡처 내장), 휴대폰에서는 아이콘 버튼
 // v1.16.1 전체보기(강의용): 카드 내용을 빈 공간 없이 채우도록 자동 확대(앞면 최대 1.6배·뒷면 2.4배), 요소 간격 넓힘
 // v1.16.0 카드 글자 색 구분: 핵심어 형광 강조(**), 한자·병음/영문·숫자·항목 머리말을 서로 다른 색으로 (템플릿별 색 조정)
@@ -687,7 +725,7 @@
 // v1.2.0  STEP 3 복습 필터·섞기·앞뒤 바꾸기·단축키·스와이프·약한 카드 우선·AI 추가 설명·TTS·여러 덱
 // v1.1.0  STEP 2 AI 설정(Claude·OpenAI·Gemini)·연결 확인·카드 자동 생성·키 저장·COURSE INFO
 // v1.0.0  STEP 1 기본 골격: 3D 플래시카드·암기 완료/재학습·진도율·CSV 일괄 등록·샘플 10장
-const APP_VERSION = 'v1.17.0';
+const APP_VERSION = 'v1.18.0';
 const PROVIDERS = {
   claude: { name: 'Claude', model: 'claude-sonnet-5-5', placeholder: 'sk-ant-...' },
   openai: { name: 'OpenAI', model: 'gpt-4.1', placeholder: 'sk-...' },
@@ -1657,12 +1695,14 @@ ${VIS_SHAPES}
   const btn = $('generateBtn');
   btn.disabled = true;
   const who = HOST.sample ? 'Claude' : PROVIDERS[provider].name;
+  showGenFx(who, 0, n);
   try {
     const cards = [];
     let title = '';
     for (let round = 0; cards.length < n && round < Math.ceil(n / per) + 2; round++) {
       const count = Math.min(per, n - cards.length);
       btn.innerHTML = `<span class="spinner"></span>${who}가 카드를 만드는 중… ${cards.length} / ${n}장`;
+      showGenFx(who, cards.length, n);
       const d = await askAI(makePrompt(count, cards.map(c => c.term)), Math.min(32000, 1500 + count * (len.tokens + 350)));
       title = title || String(d.title || '');
       const seen = new Set(cards.map(c => c.term));
@@ -1674,12 +1714,17 @@ ${VIS_SHAPES}
     if (cards.length < n) toast(`요청한 ${n}장 중 ${cards.length}장만 만들었습니다. 노트 내용이 부족하면 줄어들 수 있습니다.`);
     const deck = { id: uid(), name: String(title || topic || '새 덱').slice(0, 60), subject: course.course, historyId: null, sample: false, created: Date.now(), cards };
     decks.push(deck);
+    showGenFx(who, cards.length, cards.length);
+    await new Promise(r => setTimeout(r, RM.matches ? 0 : 450));
+    hideGenFx();
     selectDeck(deck.id);
+    dealIn(cards.length);
     toast(`✔ 카드 ${cards.length}장으로 새 덱 "${deck.name}"을 만들었습니다.`);
     if (window.innerWidth < 1024) $('studyArea').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   } catch (err) {
     showErr(`✘ 카드 생성 실패 — ${err.message}`);
   } finally {
+    hideGenFx();
     btn.disabled = false;
     btn.textContent = '카드 생성 →';
   }
@@ -1929,6 +1974,44 @@ function celebrate(kind) {
       { transform: `translate(calc(-50% + ${Math.cos(a) * dist}px), calc(-50% + ${Math.sin(a) * dist}px)) scale(0)`, opacity: 0 }],
       { duration: 650 + Math.random() * 350, easing: 'cubic-bezier(.1,.8,.3,1)' })).then(() => p.remove());
   }
+}
+
+// ---------- 카드 제작 모션 ----------
+function showGenFx(who, done, n) {
+  $('genFx').hidden = false;
+  $('gfText').textContent = `${who}가 카드를 만드는 중… ${done} / ${n}장`;
+  $('gfBar').style.width = Math.max(6, Math.round(done / Math.max(n, 1) * 100)) + '%';
+}
+function hideGenFx() { $('genFx').hidden = true; }
+// 완성된 카드가 부채꼴로 펼쳐졌다가 덱으로 모이고, 불꽃이 터진다
+function dealIn(count) {
+  if (RM.matches) return;
+  const fx = $('fx'), k = Math.min(count, 7), emo = ['📚', '💡', '✨', '🧠', '📝', '🎯', '⭐'];
+  for (let i = 0; i < k; i++) {
+    const c = document.createElement('div');
+    c.className = 'dealcard';
+    c.textContent = emo[i % emo.length];
+    fx.appendChild(c);
+    const t = k === 1 ? 0 : i / (k - 1) - .5, x = t * 360, r = t * 38, y = Math.abs(t) * 40;
+    const from = 'translate(-50%,-50%) translateY(260px) scale(.4) rotate(0deg)';
+    done(c.animate([
+      { transform: from, opacity: 0 },
+      { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(.8) rotate(${r}deg)`, opacity: 1, offset: .45 },
+      { transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(.8) rotate(${r}deg)`, opacity: 1, offset: .6 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 0 }
+    ], { duration: 1100, delay: i * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'both' })).then(() => c.remove());
+  }
+  setTimeout(() => {
+    for (let i = 0; i < 22; i++) {
+      const p = document.createElement('i');
+      p.className = 'spark';
+      fx.appendChild(p);
+      const a = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 150, sz = .6 + Math.random() * .9;
+      done(p.animate([{ transform: `translate(-50%,-50%) scale(${sz})`, opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(a) * dist}px), calc(-50% + ${Math.sin(a) * dist}px)) scale(0)`, opacity: 0 }],
+        { duration: 700 + Math.random() * 400, easing: 'cubic-bezier(.1,.8,.3,1)' })).then(() => p.remove());
+    }
+  }, 600 + k * 40);
 }
 // 진도율 숫자 카운트업
 let pctShown = 0, pctRaf = 0;
