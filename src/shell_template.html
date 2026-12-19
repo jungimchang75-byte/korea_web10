@@ -409,7 +409,7 @@
   <aside class="side" id="side">
     <button class="brand" id="btnHome" title="홈">
       <span class="k">교수신문 AI 교육 웹앱 시리즈</span>
-      <span class="t"><b>EDU10</b><i class="glass-chip">v1.2</i></span>
+      <span class="t"><b>EDU10</b><i class="glass-chip">v1.2.1</i></span>
       <span class="p">Presented by 교육 웹앱10</span>
       <span class="mini">EDU</span>
     </button>
@@ -437,7 +437,7 @@
           <div class="wrap">
             <div>
               <p class="k">대학 교육용 수업 도구 · 10종 통합</p>
-              <p class="t"><b>EDU10</b><i class="glass-chip">v1.2</i></p>
+              <p class="t"><b>EDU10</b><i class="glass-chip">v1.2.1</i></p>
               <p class="p">Presented by Edu AI APP</p>
             </div>
             <h1 class="h-title">
@@ -825,7 +825,7 @@ window.addEventListener('message', e => {
   else if (e.data.type === 'edu10-course' && ['univ','dept','prof'].includes(e.data.f) && typeof e.data.v === 'string') {
     if (COURSE[e.data.f] === e.data.v) return;
     COURSE[e.data.f] = e.data.v.slice(0, 100); saveCourse(); pushSettings();
-    if (sd.open) fillDlg();
+    if (sd.open && !(document.activeElement && document.activeElement.id && /^sc(Univ|Dept|Prof)$/.test(document.activeElement.id))) fillDlg();   // 설정 창에서 입력 중이면 덮어쓰지 않는다
   }
 });
 function updateGear(){ $('#btnSettings').classList.toggle('on-key', !!AIS.keys[AIS.provider]); }
@@ -854,7 +854,10 @@ $('#btnSettings').onclick = () => { fillDlg(); sd.showModal(); };
 document.querySelectorAll('input[name="sp"]').forEach(r => r.addEventListener('change', () => { readDlg(); AIS.provider = r.value; fillDlg(); commit(); }));
 ['spKey','spModel'].forEach(id => $('#'+id).addEventListener('input', commit));
 $('#spSave').addEventListener('change', commit);
-[['#scUniv','univ'],['#scDept','dept'],['#scProf','prof']].forEach(([id, f]) => $(id).addEventListener('input', () => { COURSE[f] = $(id).value.trim(); saveCourse(); pushSettings(); }));
+[['#scUniv','univ'],['#scDept','dept'],['#scProf','prof']].forEach(([id, f]) => {
+  $(id).addEventListener('input', () => { COURSE[f] = $(id).value; saveCourse(); pushSettings(); });         // 입력 중에는 다듬지 않고 그대로 저장(공백·한글 조합 보호)
+  $(id).addEventListener('change', () => { const v = $(id).value.trim(); $(id).value = v; COURSE[f] = v; saveCourse(); pushSettings(); });   // 입력을 마치면 앞뒤 공백 정리
+});
 $('#spShow').onclick = () => { const i = $('#spKey'); i.type = i.type === 'password' ? 'text' : 'password'; $('#spShow').textContent = i.type === 'password' ? '보기' : '숨김'; };
 $('#spClose').onclick = () => sd.close();
 sd.addEventListener('click', e => { if (e.target === sd) sd.close(); });

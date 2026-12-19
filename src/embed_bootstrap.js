@@ -63,11 +63,15 @@
   // ---- 대학·학과·교수명: 셸에 한 번 저장하고 모든 웹앱이 공유 ----
   var CF = ['univ', 'dept', 'prof'];
   var cin = function (f) { return $('[data-course="' + f + '"]'); };
+  var applying = false;                                   // 셸이 내려 준 값을 넣는 중에는 다시 셸로 올려 보내지 않는다(되돌아오는 낡은 값이 입력을 덮어쓰던 문제)
   function applyCourse(c) {
     c = c || {};
     CF.forEach(function (f) {
       var el = cin(f);
-      if (el && c[f] && el.value !== c[f]) setVal(el, c[f], ['input', 'change']);
+      if (el && c[f] && el.value !== c[f] && el !== document.activeElement) {   // 사용자가 입력 중인 칸은 건드리지 않는다(한글 조합 보호)
+        applying = true;
+        try { setVal(el, c[f], ['input', 'change']); } finally { applying = false; }
+      }
     });
     CF.forEach(function (f) {                           // 셸에는 없는데 이 웹앱에 이미 있는 값은 셸로 올려 보낸다
       var el = cin(f);
@@ -76,8 +80,8 @@
   }
   document.addEventListener('input', function (e) {
     var f = e.target && e.target.getAttribute && e.target.getAttribute('data-course');
-    if (CF.indexOf(f) < 0) return;
-    try { host.postMessage({ type: 'edu10-course', f: f, v: e.target.value.trim() }, '*'); } catch (x) {}
+    if (CF.indexOf(f) < 0 || applying) return;
+    try { host.postMessage({ type: 'edu10-course', f: f, v: e.target.value }, '*'); } catch (x) {}
   }, true);
 
   window.addEventListener('message', function (e) {
