@@ -409,7 +409,7 @@
   <aside class="side" id="side">
     <button class="brand" id="btnHome" title="홈">
       <span class="k">교수신문 AI 교육 웹앱 시리즈</span>
-      <span class="t"><b>EDU10</b><i class="glass-chip">v1.2.1</i></span>
+      <span class="t"><b>EDU10</b><i class="glass-chip">v1.2.2</i></span>
       <span class="p">Presented by 교육 웹앱10</span>
       <span class="mini">EDU</span>
     </button>
@@ -437,7 +437,7 @@
           <div class="wrap">
             <div>
               <p class="k">대학 교육용 수업 도구 · 10종 통합</p>
-              <p class="t"><b>EDU10</b><i class="glass-chip">v1.2.1</i></p>
+              <p class="t"><b>EDU10</b><i class="glass-chip">v1.2.2</i></p>
               <p class="p">Presented by Edu AI APP</p>
             </div>
             <h1 class="h-title">
@@ -552,9 +552,6 @@
     </div>
   </form>
 </dialog>
-
-<!-- 각 웹앱 원본 HTML (base64, UTF-8) -->
-/*__APPS__*/
 
 <script>
 const APPS = [
@@ -734,6 +731,12 @@ function appUrl(id){
 }
 
 function go(id, push = true){
+  // 웹앱 데이터(대용량)가 아직 도착하지 않았으면 도착한 뒤에 연다
+  if (id && !document.getElementById('app-' + id) && document.readyState === 'loading'){
+    loading.classList.add('on');
+    document.addEventListener('DOMContentLoaded', () => go(id, push), { once: true });
+    return;
+  }
   document.body.classList.remove('drawer');
   if (current && frames[current]) frames[current].classList.remove('on');
   document.querySelectorAll('.item').forEach(x => x.classList.toggle('on', x.dataset.id === id));
@@ -888,5 +891,8 @@ updateGear();
 const m = location.hash.match(/app-(\d\d)/);
 go(m && APPS.some(a => a.id === m[1]) ? m[1] : null, false);
 </script>
+
+<!-- 각 웹앱 원본 HTML (base64, UTF-8). 용량이 커서 메인 스크립트 뒤에 둔다: 메뉴·설정 버튼이 파일을 다 받기 전에도 먼저 동작하도록 -->
+/*__APPS__*/
 </body>
 </html>
